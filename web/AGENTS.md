@@ -133,7 +133,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `tomado_por` / `tomado_en` sobre un reporte abierto: cuenta como abierto en
   totales y tiempo de resolución, se toma y suelta con un PATCH condicional
   (solo quien lo tomó o un admin lo suelta) y se limpia al reabrir. Seguimiento
-  ofrece Resumen, Lista y Tablero. Los cerrados se consultan por semana o mes
+  ofrece Turnos (inicial), Resumen, Lista y Tablero. La migración 54 agrega
+  pases con próximo paso y revisión, actividad por autor y lecturas individuales;
+  ver `docs/seguimiento-turnos.md`. Los horarios de soporte son argentinos,
+  configurables desde Perfil; los domingos no empieza ningún turno. El reloj
+  no libera casos automáticamente. Pasar o continuar no reinicia `abierto_en`.
+  Las acciones nuevas usan RPC con bloqueo y versión para evitar pisar gestiones
+  simultáneas. Los comentarios nuevos se agregan a la actividad sin reemplazar
+  el comentario original ni cambiar al responsable. Validar con `test:turnos`
+  y la prueba SQL aislada documentada. Los cerrados se consultan por semana o mes
   de México; todos los abiertos permanecen visibles aunque sean anteriores al
   período para que ningún pendiente desaparezca de la operación. Resumen suma
   la opción Todos para métricas históricas; Lista y Tablero no cargan el

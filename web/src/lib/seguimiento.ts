@@ -30,6 +30,7 @@ export const ETIQUETA_ETAPA: Record<EtapaSeguimiento, string> = {
 };
 
 export type Seguimiento = {
+  turno?: { etapa: "por_retomar" | "en_atencion" | "en_espera"; version: number; proximo: string | null; revisarEn: string | null; destinoTurno: "manana" | "tarde" | null; destinoFecha: string | null; destinoPersona: string | null };
   id: string;
   creado: Date | null;
   casoId: string;
@@ -52,6 +53,13 @@ export type Seguimiento = {
 
 /** La fila tal como la devuelve PostgREST. */
 export type FilaSeguimiento = {
+  flujo_etapa?: "por_retomar" | "en_atencion" | "en_espera";
+  flujo_version?: number;
+  proximo_paso?: string | null;
+  revisar_en?: string | null;
+  destino_turno?: "manana" | "tarde" | null;
+  destino_fecha?: string | null;
+  destino_persona?: string | null;
   id: string;
   created_at: string | null;
   caso_id: string | null;
@@ -88,6 +96,7 @@ function estado(valor: string | null): EstadoSeguimiento {
 
 export function parsearSeguimiento(fila: FilaSeguimiento): Seguimiento {
   return {
+    ...(fila.flujo_etapa ? { turno: { etapa: fila.flujo_etapa, version: Number(fila.flujo_version ?? 0), proximo: fila.proximo_paso ?? null, revisarEn: fila.revisar_en ?? null, destinoTurno: fila.destino_turno ?? null, destinoFecha: fila.destino_fecha ?? null, destinoPersona: fila.destino_persona ?? null } } : {}),
     id: fila.id,
     creado: fecha(fila.created_at),
     casoId: (fila.caso_id ?? "").trim(),

@@ -14,6 +14,7 @@
     "test:siniestrados": "node --import tsx scripts/siniestrados.test.mts",
     "test:cobros": "node --conditions=react-server --import tsx scripts/cobros.test.mts",
     "test:seguimiento": "node --import tsx scripts/seguimiento.test.mts",
+    "test:turnos": "node --import tsx scripts/seguimiento-turnos.test.mts",
     "test:tracker": "node --conditions=react-server --import tsx scripts/tracker.test.mts",
     "test:tiendas": "node --conditions=react-server --import tsx scripts/tiendas.test.mts",
     "test:responsables": "node --import tsx scripts/responsables.test.mts",

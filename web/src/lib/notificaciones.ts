@@ -17,7 +17,8 @@ export type TipoNotificacion =
   | "mencion"
   | "demora_paquete"
   | "seguimiento_vencido"
-  | "tienda_sin_grupo";
+  | "tienda_sin_grupo"
+  | "seguimiento_actualizacion";
 
 export type Notificacion = {
   id: string;
@@ -49,6 +50,7 @@ const TIPOS: readonly TipoNotificacion[] = [
   "demora_paquete",
   "seguimiento_vencido",
   "tienda_sin_grupo",
+  "seguimiento_actualizacion",
 ];
 const AUTOR_SISTEMA = "sistema@rapiboy";
 

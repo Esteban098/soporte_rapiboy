@@ -6,6 +6,7 @@ import { firmarArchivos } from "@/lib/supabase";
 import { PageHead } from "@/components/Shell";
 import { Callout } from "@/components/Card";
 import { TableroSeguimiento } from "@/components/TableroSeguimiento";
+import { contextoTurnos, resumenActividad } from "@/lib/seguimiento-turnos-datos";
 import estilos from "@/components/ui.module.css";
 
 export const metadata = { title: "Seguimiento" };
@@ -22,9 +23,9 @@ export default async function Seguimiento({
   }>;
 }) {
   const parametros = await searchParams;
-  const vistaInicial = parametros.vista === "lista" || parametros.vista === "tablero"
+  const vistaInicial = parametros.vista === "lista" || parametros.vista === "tablero" || parametros.vista === "resumen"
     ? parametros.vista
-    : "resumen";
+    : "turnos";
   const agrupacion: PeriodoSeguimiento = parametros.periodo === "todos" && vistaInicial === "resumen"
     ? "todos"
     : parametros.periodo === "mes" ? "mes" : "semana";
@@ -34,9 +35,11 @@ export default async function Seguimiento({
     operadorActual(),
   ]);
 
+  const turnos = await contextoTurnos();
+  const actividad = turnos.disponible && operador ? await resumenActividad(reportes.map((r) => r.id),operador.email) : [];
   // Todos los adjuntos de la página se firman de una sola vez, antes de pintar:
   // el bucket es privado y cada URL vale una hora.
-  const rutas = vistaInicial === "tablero" ? reportes.flatMap((reporte) => reporte.archivos) : [];
+  const rutas = vistaInicial === "tablero" || vistaInicial === "turnos" ? reportes.flatMap((reporte) => reporte.archivos) : [];
   const firmadas = await firmarArchivos(BUCKET_SEGUIMIENTO, rutas, FIRMA_SEGUNDOS);
 
   return (
@@ -44,7 +47,7 @@ export default async function Seguimiento({
       <PageHead
         eyebrow="Reportes del equipo"
         titulo="Seguimiento"
-        dek="Tomá un caso para que se sepa quién lo está trabajando. Un tomado sigue contando como abierto hasta que alguien lo cierra."
+        dek="Continuá un caso, agregá tu novedad y dejá el próximo paso para el siguiente turno. Los pases conservan la antigüedad y el historial."
       />
 
       <div className={estilos.stack}>
@@ -74,6 +77,9 @@ export default async function Seguimiento({
           agrupacion={agrupacion}
           clavePeriodo={clave}
           etiquetaPeriodo={agrupacion === "todos" ? "Todo el historial" : etiquetaPeriodo(agrupacion, clave)}
+          turnos={turnos}
+          actividad={actividad}
+          momento={new Date().toISOString()}
         />
 
         {foco && !reportes.some((reporte) => reporte.id === foco) ? (

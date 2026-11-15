@@ -8,6 +8,8 @@ import { estadoTokenExtension } from "@/lib/asistente-extension";
 import { leerUsoDelMes } from "@/lib/asistente-uso";
 import { esMesValido, mesAnterior, mesEnCurso } from "@/lib/periodos";
 import { fechaHoraArgentina } from "@/lib/formato";
+import { contextoTurnos } from "@/lib/seguimiento-turnos-datos";
+import { HorarioSeguimiento } from "@/components/HorarioSeguimiento";
 
 export const metadata = { title: "Perfiles" };
 
@@ -33,6 +35,7 @@ export default async function Perfiles({
   const mesUso = esMesValido(pedido) && pedido <= actual ? pedido : actual;
   const uso = admin ? await leerUsoDelMes(mesUso) : null;
   const extension = await estadoTokenExtension(operador.email);
+  const turnos = await contextoTurnos();
 
   // Quien no administra ve solo su propia fila, y no porque la pantalla la
   // esconda: la lista de los demás nunca sale del servidor. Esconder en el
@@ -85,6 +88,7 @@ export default async function Perfiles({
           sinTabla={uso.sinTabla}
         />
       ) : null}
+      <HorarioSeguimiento key={JSON.stringify([turnos.equipo.filter((p) => admin || p.email === operador.email),turnos.config])} propio={turnos.equipo.find((p) => p.email === operador.email) ?? null} equipo={admin ? turnos.equipo : []} config={turnos.config} admin={admin} disponible={turnos.disponible} />
     </>
   );
 }

@@ -6,6 +6,8 @@ import { cambiarEstado, tomarSeguimiento, type Resultado } from "@/app/seguimien
 import { EditorReporte } from "./EditorReporte";
 import { NombreTienda } from "./ColorTiendas";
 import { GraficosSeguimiento } from "./GraficosSeguimiento";
+import { PasesSeguimiento } from "./PasesSeguimiento";
+import type { ContextoTurnos, ResumenActividad } from "@/lib/seguimiento-turnos-datos";
 import { enlaceViaje } from "@/lib/enlaces";
 import { duracion, fechaHoraArgentina, numero } from "@/lib/formato";
 import { aliasDeCorreo, tramosConMenciones } from "@/lib/menciones";
@@ -40,7 +42,7 @@ import estilos from "./seguimiento-tablero.module.css";
  */
 
 const UN_DIA = 24 * 60;
-type VistaSeguimiento = "resumen" | "lista" | "tablero";
+type VistaSeguimiento = "resumen" | "lista" | "tablero" | "turnos";
 
 type EstiloResponsable = CSSProperties & { "--responsable-color": string };
 
@@ -58,6 +60,9 @@ export function TableroSeguimiento({
   agrupacion,
   clavePeriodo,
   etiquetaPeriodo,
+  turnos,
+  actividad = [],
+  momento,
 }: {
   reportes: Seguimiento[];
   /**
@@ -74,6 +79,9 @@ export function TableroSeguimiento({
   agrupacion: PeriodoSeguimiento;
   clavePeriodo: string;
   etiquetaPeriodo: string;
+  turnos?: ContextoTurnos;
+  actividad?: ResumenActividad[];
+  momento?: string;
 }) {
   const [busqueda, setBusqueda] = useState("");
   const [responsable, setResponsable] = useState("todos");
@@ -224,7 +232,7 @@ export function TableroSeguimiento({
         </p>
       ) : null}
 
-      {visibles.length === 0 ? (
+      {vistaInicial === "turnos" && turnos && momento ? <PasesSeguimiento reportes={visibles} contexto={turnos} actividad={actividad} yo={yo} admin={admin} foco={foco} momento={momento} urls={urls} /> : visibles.length === 0 ? (
         <p className={estilos.vacio}>
           {reportes.length === 0
             ? "Todavía no hay reportes. Se cargan desde la pestaña de abajo a la derecha."
@@ -272,7 +280,7 @@ function NavegacionVistas({
 }) {
   return (
     <nav className={estilos.vistas} aria-label="Vistas de seguimiento" data-noimprimir>
-      {(["resumen", "lista", "tablero"] as const).map((opcion) => (
+      {(["turnos", "resumen", "lista", "tablero"] as const).map((opcion) => (
         <button
           key={opcion}
           type="button"
@@ -280,7 +288,7 @@ function NavegacionVistas({
           onClick={() => alCambiar(opcion)}
           aria-current={vista === opcion ? "page" : undefined}
         >
-          <IconoVista vista={opcion} />
+          <IconoVista vista={opcion === "turnos" ? "tablero" : opcion} />
           {opcion[0].toUpperCase() + opcion.slice(1)}
         </button>
       ))}

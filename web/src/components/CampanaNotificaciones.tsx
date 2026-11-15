@@ -191,6 +191,7 @@ export function CampanaNotificaciones() {
 }
 
 function fraseDe(item: Bandeja["items"][number]) {
+  if (item.tipo === "seguimiento_actualizacion") return <><strong>{nombreDePersona(item.autor)}</strong> agregó actividad{item.casoId ? <> en el caso #{item.casoId}</> : null}</>;
   if (item.tipo === "demora_paquete") {
     return <>Paquetes demorados por estado</>;
   }
