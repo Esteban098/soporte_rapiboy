@@ -55,7 +55,7 @@ export function GraficosSeguimiento({ reportes }: { reportes: Seguimiento[] }) {
 
   function abrir(contexto: string, filas: Seguimiento[]) {
     abrirDetalle({ titulo: "Seguimiento", contexto, columnas: columnasDetalle, totalUniverso: reportes.length,
-      filas: filas.map((r) => ({ id: r.id, viaje: r.casoId, estado: etapaDe(r), driver: r.driver, seller: r.seller, comentario: r.comentario, atendidoPor: nombreDePersona(r.atendidoPor) })) });
+      filas: filas.map((r) => ({ id: r.id, viaje: r.casoId, idFlex: r.idFlex ?? null, referenciaExterna: r.referenciaExterna ?? null, estado: etapaDe(r), driver: r.driver, seller: r.seller, comentario: r.comentario, atendidoPor: nombreDePersona(r.atendidoPor) })) });
   }
   const abrirCierres = (campo: "seller" | "driver" | "atendidoPor", nombre: string) => abrir(`Cerrados · ${nombre}`, reportes.filter((r) => r.estado === "cerrado" && nombreGrupo(r, campo) === nombre));
 

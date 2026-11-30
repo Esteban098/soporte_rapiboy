@@ -6,6 +6,8 @@ import { consultar, TablaFaltante } from "./supabase";
 export type Devolucion = {
   mes: string;
   id: number;
+  id_flex?: string | null;
+  referencia_externa?: string | null;
   primera_devolucion: string;
   ultima_devolucion: string;
   fecha_devuelto?: string | null;

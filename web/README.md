@@ -1463,3 +1463,18 @@ individualmente.
 Se agregan volumen de cierres por día de la semana y ranking de fechas con más
 devoluciones: usan la fecha real Devuelto en México, omiten domingos y no duplican
 un mismo paquete/fecha que aparece en varios meses seleccionados.
+
+## Identificadores de paquetes
+
+La misma celda muestra, cuando existen, `Viaje.Id`, `Viaje.IdFlex` y
+`Viaje.ReferenciaExterna` en ese orden. La referencia externa va en negrita.
+Los enlaces, escrituras y cruces con Seguimiento siguen usando `Viaje.Id`.
+Pegar cualquiera de los tres números permite buscarlo en el tablero y consultar
+el paquete desde el Asistente y el chat de sellers. Si una referencia identifica
+varios viajes, para operar hace falta el ID de Rapiboy.
+
+Aplicar `supabase/migracion-57-identificadores-viaje.sql` antes de desplegar
+la web o actualizar n8n. El índice de Supabase se alimenta con los flujos;
+la resolución en RapiboyData busca referencias de los últimos 90 días cuando
+todavía no están en ese índice. Para períodos anteriores, refrescar los rangos
+históricos que se quieran completar.

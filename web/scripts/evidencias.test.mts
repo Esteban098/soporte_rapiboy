@@ -63,7 +63,8 @@ assert.ok(modelo.includes('"evidencia_entrega_finalizar_visita_mapa"') && modelo
 assert.ok(visitas.includes("and not coalesce(p_visitado_evento, false)"));
 assert.ok(visitas.includes("add column if not exists domicilio_destino text") && visitas.includes("from public, anon, authenticated"));
 assert.ok(!visitas.slice(visitas.indexOf("update public.evidencias_entrega_historial")).includes("domicilio_destino"), "el historial durable no guarda domicilios");
-assert.ok(panel.includes("enlaceViaje(id)") && panel.includes('titulo: "Domicilio"') && panel.includes("Domicilio de destino"));
+const idsPaquete = await readFile(new URL("../src/components/IdPaquete.tsx", import.meta.url), "utf8");
+assert.ok(panel.includes("<IdPaquete id={item.idViaje}") && idsPaquete.includes("enlaceViaje(id)") && panel.includes('titulo: "Domicilio"') && panel.includes("Domicilio de destino"));
 for (const tab of ["Pendientes", "Coordenadas", "Revisadas", "Drivers"]) assert.ok(panel.includes(`nombre: "${tab}"`));
 assert.ok(panel.includes("ETIQUETAS_GEOGRAFIA") && panel.includes("Rango geográfico (metros)"));
 assert.ok(modelo.includes("p_latitud_evento") && modelo.includes("p_longitud_destino"));

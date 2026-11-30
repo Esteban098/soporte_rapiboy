@@ -8,8 +8,9 @@
  */
 
 import { mesDe } from "./periodos";
+import type { ReferenciasViaje } from "./identificadores-viaje";
 
-export type Pedido = {
+export type Pedido = ReferenciasViaje & {
   id: number;
   creacion: Date | null;
   /**
@@ -152,6 +153,8 @@ const ESTADOS_ABIERTOS = new Set([
  */
 export type CampoPedido =
   | "id"
+  | "idFlex"
+  | "referenciaExterna"
   | "creacion"
   | "ultimoMovimiento"
   | "estado"
@@ -192,6 +195,8 @@ export type CampoPedido =
  */
 const ALIAS: Record<Exclude<CampoPedido, "demora">, string[]> = {
   id: ["id"],
+  idFlex: ["id_flex"],
+  referenciaExterna: ["referencia_externa"],
   creacion: ["fechacreacion", "fecha creacion", "fecha creación", "fecha_creacion"],
   ultimoMovimiento: [
     "fechaprogramado",
@@ -359,6 +364,8 @@ export function parsearPedido(fila: string[], mapa: MapaColumnas): Pedido | null
 
   return {
     id,
+    idFlex: celda(fila, mapa.idFlex) || null,
+    referenciaExterna: celda(fila, mapa.referenciaExterna) || null,
     creacion,
     ultimoMovimiento,
     estado,

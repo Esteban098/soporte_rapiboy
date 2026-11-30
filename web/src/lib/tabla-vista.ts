@@ -1,4 +1,5 @@
 import type { Columna, Fila, Filtro } from "@/components/Tabla";
+import { identificadorViaje } from "./identificadores-viaje";
 
 export const textoFiltro = (valor: unknown) => String(valor ?? "").trim().replace(/\s+/g, " ");
 export const normalizarBusqueda = (valor: unknown) => textoFiltro(valor).toLocaleLowerCase("es").normalize("NFD").replace(/\p{Diacritic}/gu, "");
@@ -13,9 +14,15 @@ export function seleccionVigente(seleccion: Record<string, string[]>, filtros: F
 
 export function filtrarFilas(filas: Fila[], columnas: Columna[], seleccion: Record<string, string[]>, busqueda: string) {
   const texto = normalizarBusqueda(busqueda);
-  return filas.filter((fila) => Object.entries(seleccion).every(([clave, valores]) =>
-    valores.includes(textoFiltro(fila[clave]))) && (!texto || columnas.some(({ clave }) =>
-    normalizarBusqueda(fila[clave]).includes(texto))));
+  const id = identificadorViaje(busqueda);
+  const clavesViaje = columnas.filter((columna) => columna.tipo === "viaje").map(({ clave }) => clave);
+  return filas.filter((fila) => {
+    if (!Object.entries(seleccion).every(([clave, valores]) => valores.includes(textoFiltro(fila[clave])))) return false;
+    if (!texto) return true;
+    const ids = [...clavesViaje.map((clave) => fila[clave]), fila.idFlex, fila.referenciaExterna];
+    return columnas.some(({ clave }) => normalizarBusqueda(fila[clave]).includes(texto)) ||
+      ids.some((valor) => normalizarBusqueda(valor).includes(id ?? texto));
+  });
 }
 
 /** Un mismo viaje puede aparecer en varios meses del histórico. */

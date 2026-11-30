@@ -11,14 +11,16 @@ import {
   ESTADOS,
   parsearSeguimiento,
   domicilioDesdeRapiboyData,
+  responsablesDesdeRapiboyData,
   type EstadoSeguimiento,
   type FilaSeguimiento,
 } from "@/lib/seguimiento";
-import { consultarRapiboyData } from "@/lib/rapiboy-data";
+import { consultarRapiboyData, resolverViajeParaEdicion } from "@/lib/rapiboy-data";
+import { identificadorViaje } from "@/lib/identificadores-viaje";
+import { registrarReferenciasViaje } from "@/lib/referencias-viaje-datos";
 import {
   crearSeguimientoComo,
   leerReportesDelCaso,
-  responsablesDelCaso,
   type DatosReporte,
   type Previo,
 } from "@/lib/seguimiento-alta";
@@ -110,12 +112,15 @@ export async function prepararAdjuntos(
   const quien = await usuarioActual();
   if (!quien) return { ok: false, error: "No tenés permiso para cargar reportes." };
 
-  const caso = casoId.trim();
-  if (!caso) return { ok: false, error: "Falta el id del caso." };
+  const recibido = identificadorViaje(casoId);
+  if (!recibido) return { ok: false, error: "Ingresá un identificador de paquete válido." };
   if (archivos.length > MAX_ARCHIVOS) {
     return { ok: false, error: `Se pueden adjuntar hasta ${MAX_ARCHIVOS} archivos.` };
   }
 
+  const resuelto = await resolverViajeParaEdicion(recibido, "adjuntos_seguimiento");
+  if (!resuelto.ok) return resuelto;
+  const caso = resuelto.id;
   const subidas: Subida[] = [];
 
   for (const archivo of archivos) {
@@ -170,13 +175,13 @@ export async function editarSeguimiento(id: string, datos: DatosReporte): Promis
   const quien = await usuarioActual();
   if (!quien) return { ok: false, error: "No tenés permiso para editar reportes." };
 
-  const casoId = datos.casoId.trim();
+  const recibido = identificadorViaje(datos.casoId);
   const driver = datos.driver.trim();
   const seller = datos.seller.trim();
   const comentario = datos.comentario.trim();
 
   if (!id.trim()) return { ok: false, error: "Falta el reporte." };
-  if (!casoId) return { ok: false, error: "Falta el id del caso." };
+  if (!recibido) return { ok: false, error: "Ingresá un identificador de paquete válido." };
   if (!comentario) return { ok: false, error: "El comentario no puede quedar vacío." };
   if (comentario.length > MAX_COMENTARIO) {
     return { ok: false, error: "El comentario es demasiado largo." };
@@ -185,13 +190,14 @@ export async function editarSeguimiento(id: string, datos: DatosReporte): Promis
     return { ok: false, error: "Driver o seller es demasiado largo." };
   }
 
+  const resuelto = await resolverViajeParaEdicion(recibido, "seguimiento");
+  if (!resuelto.ok) return resuelto;
+  const casoId = resuelto.id;
+  await registrarReferenciasViaje(casoId, resuelto.referencias);
+
   // El comentario anterior hace falta para avisar solo a las menciones nuevas.
-  const [encontrados, anterior] = await Promise.all([
-    driver && seller
-      ? Promise.resolve({ driver: null, seller: null })
-      : responsablesDelCaso(casoId),
-    leerFila<FilaSeguimiento>(TABLA_SEGUIMIENTO, id),
-  ]);
+  const encontrados = responsablesDesdeRapiboyData(resuelto.datos);
+  const anterior = await leerFila<FilaSeguimiento>(TABLA_SEGUIMIENTO, id);
   const responsables = {
     driver: driver || encontrados.driver,
     seller: seller || encontrados.seller,

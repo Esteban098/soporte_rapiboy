@@ -2,10 +2,10 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { colorEstado } from "@/lib/estados";
-import { enlaceViaje } from "@/lib/enlaces";
 import { CeldaTexto } from "./CeldaTexto";
 import { NombreTienda } from "./ColorTiendas";
 import { CobroSiniestrado } from "./CobroSiniestrado";
+import { IdPaquete } from "./IdPaquete";
 import { AvisoSiniestrado } from "./AvisoSiniestrado";
 import type { OrigenCobro } from "@/lib/siniestrados";
 import {
@@ -546,15 +546,7 @@ function Celda({
     case "viaje":
       return (
         <td className={clase}>
-          <a
-            className={tabla.enlaceViaje}
-            href={enlaceViaje(String(valor))}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={`Abrir el viaje ${valor} en el operador`}
-          >
-            {String(valor)}
-          </a>
+          <IdPaquete id={String(valor)} idFlex={String(fila.idFlex ?? "")} referenciaExterna={String(fila.referenciaExterna ?? "")} />
         </td>
       );
     case "estado": {

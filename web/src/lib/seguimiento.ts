@@ -29,7 +29,7 @@ export const ETIQUETA_ETAPA: Record<EtapaSeguimiento, string> = {
   cerrado: "Cerrado",
 };
 
-export type Seguimiento = {
+export type Seguimiento = import("./identificadores-viaje").ReferenciasViaje & {
   id: string;
   creado: Date | null;
   casoId: string;

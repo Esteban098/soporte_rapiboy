@@ -9,6 +9,7 @@ import { EventosDetalleSeguimiento } from "./EventosDetalleSeguimiento";
 import { NombreTienda } from "./ColorTiendas";
 import { GraficosSeguimiento } from "./GraficosSeguimiento";
 import { enlaceViaje } from "@/lib/enlaces";
+import { IdPaquete } from "./IdPaquete";
 import { duracion, fechaHoraArgentina, numero } from "@/lib/formato";
 import { aliasDeCorreo, tramosConMenciones } from "@/lib/menciones";
 import {
@@ -130,6 +131,8 @@ export function TableroSeguimiento({
       if (!texto) return true;
       return [
         reporte.casoId,
+        reporte.idFlex,
+        reporte.referenciaExterna,
         reporte.driver,
         reporte.seller,
         reporte.comentario,
@@ -465,7 +468,7 @@ function VistaLista({ reportes, yo, ahora, pendiente, alTomar, alCambiarEstado, 
           const minutos = ahora === null ? null : minutosAbierto(reporte, ahora);
           return (
             <tr key={reporte.id} className={estilos[etapa]} aria-busy={pendiente === reporte.id}>
-              <td><a className={estilos.caso} href={enlaceViaje(reporte.casoId)} target="_blank" rel="noreferrer">#{reporte.casoId}</a></td>
+              <td><IdPaquete id={reporte.casoId} idFlex={reporte.idFlex} referenciaExterna={reporte.referenciaExterna} /></td>
               <td className={estilos.listaComentario}>
                 {reporte.comentarioActualizadoEn ? (
                   <span
@@ -672,15 +675,7 @@ function Tarjeta({
       aria-busy={ocupado}
     >
       <div className={estilos.tarjetaCabeza}>
-        <a
-          className={estilos.caso}
-          href={enlaceViaje(reporte.casoId)}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={`Abrir el viaje ${reporte.casoId} en el operador`}
-        >
-          #{reporte.casoId}
-        </a>
+        <IdPaquete id={reporte.casoId} idFlex={reporte.idFlex} referenciaExterna={reporte.referenciaExterna} />
         {etapa === "cerrado" ? (
           <span className={estilos.edad} title="Tiempo de resolución">
             {duracion(tiempoResolucionMinutos(reporte))}

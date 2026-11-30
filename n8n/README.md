@@ -790,3 +790,15 @@ garantizar, y el motivo de toda la migración.
 Cada refresco arma un `IN (...)` con los ids de su tabla. Los históricos ya lo
 acotan al período seleccionado; el refresco global queda limitado por el corte
 mensual de la tabla operativa.
+
+## Identificadores de paquetes
+
+Después de la migración 57 de Supabase, actualizar los flujos 01, 02, 04, 05,
+07, 09, 11, 15, 17 y 19. El flujo 11 acepta el ID interno y las dos
+referencias numéricas. El flujo 15 resuelve los tres IDs dentro del seller
+vinculado. El 07 usa la resolución local antes de guardar en Mensual. Las
+referencias viajan como texto, incluido `IdFlex`, para evitar redondeos.
+
+Para completar casos existentes, ejecutar los refrescos 02 y 09 y los
+históricos 04, 05 y 17 por el rango que corresponda. Los IDs ausentes se
+mantienen vacíos hasta que los informe RapiboyData.

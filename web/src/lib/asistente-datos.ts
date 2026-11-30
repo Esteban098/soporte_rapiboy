@@ -1,4 +1,5 @@
 import "server-only";
+import { esIdRapiboy } from "./identificadores-viaje";
 import {
   asignacionParaModelo,
   booleano,
@@ -137,9 +138,7 @@ const MOVIMIENTOS_EN_BUSQUEDA = 15;
 async function buscarPaquete(args: Record<string, unknown>) {
   const id = idValido(texto(args, "id"));
   if (!id) return { error: "El ID de viaje tiene que ser un número." };
-  const numero = Number(id);
-
-  const [sistema, mensual, historico, ayer, cancelados, canceladosHistoricos, seguimiento, enRuta] =
+  const [sistema, mensual, historico, ayer, cancelados, canceladosHistoricos, seguimiento] =
     await Promise.all([
       historialViaje(id, MOVIMIENTOS_EN_BUSQUEDA),
       cargarPedidos(),
@@ -148,9 +147,24 @@ async function buscarPaquete(args: Record<string, unknown>) {
       cargarCancelados(),
       cargarCanceladosHistoricos(),
       cargarSeguimientos(),
-      paqueteEnRuta(numero),
     ]);
 
+  if ("ambiguo" in sistema && sistema.ambiguo) return { error: sistema.error };
+  if ("en_alcance_del_tablero" in sistema && sistema.en_alcance_del_tablero === false) return { error: sistema.nota };
+  const canonico = "id" in sistema && "encontrado" in sistema && sistema.encontrado ? sistema.id : null;
+  const candidatos = new Set([
+    ...[...mensual.pedidos, ...historico.pedidos, ...ayer.pedidos]
+      .filter((p) => p.idFlex === id || p.referenciaExterna === id).map((p) => p.id),
+    ...[...cancelados, ...canceladosHistoricos]
+      .filter((c) => c.idMeli === id || c.referenciaExterna === id).map((c) => c.id),
+  ]);
+  const internoVisible = esIdRapiboy(id) &&
+    ([...mensual.pedidos, ...historico.pedidos, ...ayer.pedidos, ...cancelados, ...canceladosHistoricos].some((fila) => String(fila.id) === id)
+      || seguimiento.reportes.some((reporte) => reporte.casoId === id));
+  if (!canonico && !internoVisible && candidatos.size > 1) return { error: "El identificador corresponde a varios viajes. Usá el ID de Rapiboy." };
+  const numero = canonico ? Number(canonico) : internoVisible ? Number(id) : [...candidatos][0] ?? (esIdRapiboy(id) ? Number(id) : null);
+  if (!numero) return { error: "No se encontró un paquete con ese identificador." };
+  const enRuta = await paqueteEnRuta(numero);
   // Mensual e Histórico pueden compartir un id sin que sea un error: son
   // ventanas distintas. Manda el operativo, que es el que se sigue trabajando.
   const enMensual = mensual.pedidos.find((p) => p.id === numero);
@@ -158,9 +172,12 @@ async function buscarPaquete(args: Record<string, unknown>) {
   const caso = enMensual ?? enHistorico;
   const cancelado =
     cancelados.find((c) => c.id === numero) ?? canceladosHistoricos.find((c) => c.id === numero);
-  const reportes = seguimiento.reportes.filter((r) => r.casoId === id);
+  const reportes = seguimiento.reportes.filter((r) => r.casoId === String(numero));
 
   const enTablero = Boolean(caso || cancelado || enRuta || reportes.length);
+  if (!canonico && !enTablero && !ayer.pedidos.some((p) => p.id === numero)) {
+    return { error: "No se encontró un paquete con ese identificador." };
+  }
   const estadoSistema =
     "estado_actual" in sistema && "encontrado" in sistema && sistema.encontrado
       ? (sistema.estado_actual ?? null)
@@ -339,7 +356,7 @@ export async function estadoActualDelSistema(id: number): Promise<
   { ok: true; estado: string } | { ok: false; error: string }
 > {
   const resultado = await historialViaje(String(id), 0);
-  if ("error" in resultado) return { ok: false, error: resultado.error };
+  if ("error" in resultado && resultado.error) return { ok: false, error: resultado.error };
   if (
     !("estado_actual" in resultado) ||
     !resultado.encontrado ||
@@ -525,7 +542,7 @@ async function reportesSeguimiento(args: Record<string, unknown>) {
   const filtrados = reportes.filter(
     (r) =>
       (!etapa || etapaDe(r) === etapa) &&
-      (!caso || r.casoId === caso) &&
+      (!caso || [r.casoId, r.idFlex, r.referenciaExterna].includes(caso)) &&
       (!persona || [r.creadoPor, r.tomadoPor, r.tomadoPor2, r.atendidoPor].some((correo) => contiene(correo, persona))) &&
       (!buscado ||
         [r.comentario, r.driver, r.seller].some((campo) => contiene(campo, buscado))),

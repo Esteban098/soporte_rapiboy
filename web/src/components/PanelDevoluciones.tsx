@@ -32,6 +32,7 @@ export function PanelDevoluciones({ filas, id = "devoluciones-operacion" }: { fi
     filtros={[{ clave: "estado", etiqueta: "Estado" }, { clave: "repartidor", etiqueta: "Driver" }, { clave: "tienda", etiqueta: "Seller" }]}
     filas={filas.map((fila) => ({
       id: fila.id, primera: fecha(fila.primera_devolucion), ultima: fecha(fila.ultima_devolucion),
+      idFlex: fila.id_flex ?? null, referenciaExterna: fila.referencia_externa ?? null,
       devuelto: fecha(fila.fecha_devuelto), fechaDevueltoISO: fila.fecha_devuelto ?? null,
       horasResolucion: horasDevolucion(fila.primera_devolucion, fila.fecha_devuelto),
       horasPendiente: horasPendientesDevolucion(fila.primera_devolucion, fila.estado, fila.fecha_devuelto, ahora),

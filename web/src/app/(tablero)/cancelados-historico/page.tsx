@@ -66,7 +66,8 @@ export default async function CanceladosHistoricos({
     .sort((a, b) => (b.colectado?.getTime() ?? 0) - (a.colectado?.getTime() ?? 0))
     .map((c) => ({
       id: c.id,
-      idMeli: c.idMeli,
+      idFlex: c.idMeli,
+      referenciaExterna: c.referenciaExterna ?? null,
       tienda: c.tienda,
       estadoRbp: c.estadoRbp,
       estadoMeli: c.estadoMeli,
@@ -83,7 +84,6 @@ export default async function CanceladosHistoricos({
   /* Mismo arreglo de filas que la tabla de detalle, con una columna más. */
   const COLUMNAS_DETALLE = [
     { clave: "id", titulo: "Viaje", tipo: "viaje" as const },
-    { clave: "idMeli", titulo: "Id Meli", tipo: "texto" as const },
     { clave: "mes", titulo: "Mes", tipo: "texto" as const },
     { clave: "tienda", titulo: "Comercio", tipo: "tienda" as const },
     { clave: "estadoRbp", titulo: "Estado nuestro", tipo: "estado" as const },

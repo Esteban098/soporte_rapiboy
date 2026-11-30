@@ -23,7 +23,8 @@ export default async function Cancelados() {
     .sort((a, b) => (b.colectado?.getTime() ?? 0) - (a.colectado?.getTime() ?? 0))
     .map((c) => ({
       id: c.id,
-      idMeli: c.idMeli,
+      idFlex: c.idMeli,
+      referenciaExterna: c.referenciaExterna ?? null,
       tienda: c.tienda,
       estadoRbp: c.estadoRbp,
       estadoMeli: c.estadoMeli,
@@ -94,7 +95,6 @@ export default async function Cancelados() {
             titulo="Paquetes cancelados"
             columnas={[
               { clave: "id", titulo: "Viaje", tipo: "viaje" },
-              { clave: "idMeli", titulo: "Id Meli", tipo: "texto" },
               { clave: "tienda", titulo: "Comercio", tipo: "tienda" },
               { clave: "estadoRbp", titulo: "Estado nuestro", tipo: "estado" },
               { clave: "estadoMeli", titulo: "Estado Meli", tipo: "estado" },

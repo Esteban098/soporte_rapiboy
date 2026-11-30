@@ -456,6 +456,9 @@ test("los argumentos del modelo se validan", () => {
   assert.deepEqual(leerArgumentos('{"id":"1"}'), { id: "1" });
 
   assert.equal(idValido("#30.448.011"), "30448011");
+  assert.equal(idValido("**2000019862068834**"), "2000019862068834");
+  assert.equal(idDePrimeraConsulta("¿Qué pasó con 48669881276?"), "48669881276");
+  assert.equal(idDePrimeraConsulta("9007199254740993"), "9007199254740993");
   assert.equal(idValido("30448011; drop table"), null);
   assert.equal(idValido(null), null);
 

@@ -1,5 +1,6 @@
 import { operadorDesdeTokenExtension } from "@/lib/asistente-extension";
 import { crearSeguimientoComo, leerReportesDelCaso } from "@/lib/seguimiento-alta";
+import { identificadorViaje } from "@/lib/identificadores-viaje";
 
 const MAX_CUERPO = 16 * 1024;
 
@@ -38,8 +39,8 @@ export async function POST(pedido: Request) {
   }
 
   const accion = texto(cuerpo.accion, 20);
-  const casoId = texto(cuerpo.casoId, 12);
-  if (!/^\d{1,12}$/.test(casoId)) {
+  const casoId = identificadorViaje(cuerpo?.casoId);
+  if (!casoId) {
     return Response.json({ ok: false, error: "Ingresá un ID de viaje válido." }, { status: 422 });
   }
 
