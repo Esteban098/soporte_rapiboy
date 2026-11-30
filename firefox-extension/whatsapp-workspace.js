@@ -388,7 +388,7 @@
   function detectTripId() {
     const texts = [...document.querySelectorAll("#main span.selectable-text")].slice(-40).reverse();
     for (const node of texts) {
-      const match = /(?:^|\D)(\d{7,9})(?!\d)/.exec(node.textContent || "");
+      const match = /(?:^|\D)(\d{7,19})(?!\d)/.exec(node.textContent || "");
       if (match) return match[1];
     }
     return "";
@@ -409,7 +409,7 @@
     }
     const trip = field("ID del viaje", "casoId");
     trip.control.inputMode = "numeric";
-    trip.control.maxLength = 12;
+    trip.control.maxLength = 19;
     trip.control.value = detectTripId();
     const comment = field("Comentario", "comentario", true);
     comment.control.maxLength = 4000;

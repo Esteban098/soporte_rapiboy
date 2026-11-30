@@ -172,8 +172,8 @@ async function manejarAsistente(message, sender) {
     if (endpoint === "" || config.assistantToken === "") {
       return { ok: false, error: "Falta vincular el Asistente en las opciones de Firefox." };
     }
-    const casoId = String(message.casoId || "").trim().slice(0, 12);
-    if (/^\d{1,12}$/.test(casoId) === false) return { ok: false, error: "Ingresá un ID de viaje válido." };
+    const casoId = typeof message.casoId === "string" ? message.casoId.trim() : "";
+    if (/^\d{1,19}$/.test(casoId) === false) return { ok: false, error: "Ingresá un ID de viaje válido." };
     const payload = message.type === "followup:consult"
       ? { accion: "consultar", casoId }
       : {
