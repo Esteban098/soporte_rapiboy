@@ -34,12 +34,8 @@ const TOLERANCIA = 0.0002;
 /**
  * Qué carpetas del KMZ son cobertura.
  *
- * El archivo trae además capas por código postal —`Iztapalapa`, `Iztacalco`,
- * `Tláhuac`— y una `Capa sin título` con doce polígonos sin nombre. Se dejan
- * afuera: las nombra por CP y no por área de reparto, así que no sirven para
- * comparar contra la columna `poligono` de un pedido, y se superponen a estas
- * dos. Descartarlas no achica la cobertura en la práctica: el área que cubren
- * ellas y no `ZONA 1`/`ZONA 2` es el 1% del total, en bordes finos.
+ * Las demás capas son auxiliares y pueden superponerse con las zonas de
+ * reparto. Solo las dos carpetas operativas definen la cobertura.
  */
 const ZONAS = ["ZONA 1", "ZONA 2"];
 
@@ -130,7 +126,7 @@ function main() {
   /*
    * Las carpetas del KMZ son las zonas operativas y el `<name>` de cada
    * Placemark es el polígono. Un Placemark puede traer varios `<Polygon>`
-   * dentro de un MultiGeometry —hay 10 así— y todos son parte del mismo
+   * dentro de un MultiGeometry y todos son parte del mismo
    * polígono nombrado, no polígonos distintos.
    */
   const poligonos = bloques(kml, "Folder").flatMap((carpeta) => {

@@ -596,18 +596,15 @@ Se corre a mano cuando cambia la cobertura, no en cada build. El JSON se
 versiona a propósito: así el build no depende de leer un binario, y el diff
 deja ver qué cambió.
 
-**Solo entran las carpetas `ZONA 1` y `ZONA 2`**: 86 polígonos que nombran las
-áreas igual que la columna `poligono` de los pedidos (`ECATEPEC CENTRO`,
-`ALVARO OBREGON A`), que es lo que hace comparable el resultado con un caso. El
-KMZ trae además capas por código postal —`Iztapalapa`, `Iztacalco`, `Tláhuac`—
-y una `Capa sin título` con doce polígonos sin nombre; el script las descarta
-(`ZONAS` en `scripts/cobertura.mts`). El recorte no achica la cobertura en la
-práctica: el área que cubrían solo ellas es el 1% del total, en bordes finos.
+**Solo entran las carpetas `ZONA 1` y `ZONA 2`**. La versión actual tiene
+87 polígonos, 41 en Zona 1 y 46 en Zona 2. Zona 1 incluye los contornos
+actualizados de Azcapotzalco A, B y C, y de Ecatepec Centro A y B. El generador
+conserva los nombres del KML y selecciona las dos zonas operativas mediante
+`ZONAS` en `scripts/cobertura.mts`.
 
-Los polígonos se pisan un poco al tocarse —alrededor del 1% del área cae en
-dos—, así que `ubicarPunto()` devuelve todos los que cubren un punto en vez de
-elegir uno. Por lo mismo el mapa se dibuja con relleno opaco: con transparencia
-los solapes suman y dibujan una costura más oscura en cada límite.
+Los polígonos pueden superponerse, así que `ubicarPunto()` devuelve todos los
+que cubren un punto. El mapa usa rellenos opacos para evitar que los solapes
+se oscurezcan.
 
 El JSON guarda dos versiones de cada contorno: `contorno`, completo, es el que
 decide si un domicilio entra; `trazo`, simplificado con Douglas-Peucker a
