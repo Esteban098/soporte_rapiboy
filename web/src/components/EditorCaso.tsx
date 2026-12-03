@@ -80,9 +80,8 @@ export function EditorCaso({
   function guardar() {
     iniciar(async () => {
       setError(null);
-      const numero = Number(id.trim());
       const resultado = nuevo
-        ? await agregarPaquete(numero, datos, mostrarSiniestro)
+        ? await agregarPaquete(id, datos, mostrarSiniestro)
         : await editarInformacionPaquete(edicion.id, datos, origen, mostrarSiniestro);
 
       if (!resultado.ok) {

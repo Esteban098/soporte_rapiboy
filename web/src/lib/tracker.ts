@@ -1,5 +1,6 @@
 import { colorEstado, type ColorEstado } from "./estados";
 import { ZONA_OPERACION_LOGISTICA } from "./zona-horaria";
+import { identificadorViaje } from "./identificadores-viaje";
 
 /**
  * Las reglas del live tracker, sin nada alrededor.
@@ -55,6 +56,7 @@ export type MotivoDemoraFila = {
 export type PaqueteFila = {
   id_viaje: number;
   tracking_id: string;
+  id_flex?: string | null;
   referencia_auxiliar: string | null;
   id_usuario: number | null;
   tienda: string | null;
@@ -105,6 +107,7 @@ export type PaqueteBuscable = Pick<
   PaqueteFila,
   | "id_viaje"
   | "tracking_id"
+  | "id_flex"
   | "referencia_auxiliar"
   | "direccion"
   | "telefono"
@@ -131,13 +134,14 @@ export function paqueteCoincideConBusqueda(
   paquete: PaqueteBuscable,
   busqueda: string,
 ): boolean {
-  const texto = normalizarBusqueda(busqueda);
+  const texto = identificadorViaje(busqueda) ?? normalizarBusqueda(busqueda);
   if (!texto) return false;
 
   const campos = [
     String(paquete.id_viaje),
     `#${paquete.id_viaje}`,
     paquete.tracking_id,
+    paquete.id_flex,
     paquete.referencia_auxiliar,
     paquete.direccion,
     paquete.telefono,
@@ -170,10 +174,15 @@ export function paqueteUnicoDeBusqueda<
       .filter((paquete) => paqueteCoincideConBusqueda(paquete, texto))
       .map((paquete) => ({ driver, paquete })),
   );
-  const idBuscado = texto.replace(/^#/, "");
+  const alias = identificadorViaje(busqueda);
+  const idBuscado = alias ?? texto.replace(/^#/, "");
   const porId = coincidencias.filter(({ paquete }) => String(paquete.id_viaje) === idBuscado);
 
   if (porId.length === 1) return porId[0];
+  if (alias) {
+    const porReferencia = coincidencias.filter(({ paquete }) => [paquete.id_flex, paquete.tracking_id].includes(alias));
+    if (porReferencia.length > 0) return porReferencia.length === 1 ? porReferencia[0] : null;
+  }
   return coincidencias.length === 1 ? coincidencias[0] : null;
 }
 

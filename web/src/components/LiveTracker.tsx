@@ -26,6 +26,7 @@ import type {
   PaqueteEstadisticaCerrada,
 } from "@/lib/tracker-datos";
 import { etiquetaPaquete, MapaTracker } from "./MapaTracker";
+import { IdPaquete } from "./IdPaquete";
 import { ControlLluvia, useLluvia } from "./Lluvia";
 import { AtribucionTomTom, ControlesTomTom, useCiclo } from "./Trafico";
 import { REFRESCO_TRAFICO_MS } from "@/lib/trafico";
@@ -1381,7 +1382,7 @@ function DetallePaqueteModal({
           <DatoModal etiqueta="Programado" valor={fechaMexico(paquete.fecha_programado)} />
           <DatoModal etiqueta="Visita" valor={fechaMexico(paquete.fecha_visita)} />
           <DatoModal etiqueta="Último cambio" valor={fechaMexico(paquete.fecha_cambio_estado)} />
-          <DatoModal etiqueta="ID de viaje" valor={String(paquete.id_viaje)} />
+          <div><span>Identificadores</span><EnlaceViaje paquete={paquete} /></div>
         </dl>
 
         {paquete.evidencia_foto ? (
@@ -1475,16 +1476,7 @@ function fechaMexico(valor: string | null): string | null {
  */
 function EnlaceViaje({ paquete }: { paquete: PaqueteDelTracker }) {
   return (
-    <a
-      className={estilos.paqueteId}
-      href={enlaceAlOperador(paquete.id_viaje)}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={`Abrir el viaje ${paquete.id_viaje} en Rapiboy`}
-      onClick={(e) => e.stopPropagation()}
-    >
-      #{paquete.id_viaje}
-    </a>
+    <IdPaquete id={paquete.id_viaje} idFlex={paquete.id_flex} referenciaExterna={paquete.tracking_id} prefijo="#" />
   );
 }
 

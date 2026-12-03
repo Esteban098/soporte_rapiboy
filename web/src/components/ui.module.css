@@ -658,6 +658,17 @@
   border-left: 1px solid var(--rule-soft);
 }
 
+.datosApilados {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+
+.datosApilados > * + * {
+  padding-top: 20px;
+  border-top: 1px solid var(--rule-soft);
+}
+
 .panelDatosTitulo {
   margin: 0 0 3px;
   font-family: var(--heading);
@@ -756,11 +767,12 @@
 
 .tableCompacta {
   font-size: 0.775rem;
+  line-height: 1.25;
 }
 
 .tableCompacta th,
 .tableCompacta td {
-  padding: 3px 5px;
+  padding: 4px 6px;
 }
 
 .tableCompacta th {

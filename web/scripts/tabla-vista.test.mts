@@ -26,6 +26,16 @@ test("un viaje repetido entre meses conserva claves de fila diferentes y estable
   assert.equal(claveFilaTabla(filas[1], 1), claveFilaTabla(filas[1], 0));
 });
 
+test("la misma celda de viaje se busca por cualquiera de sus identificadores", () => {
+  const casos = [{ id: 33047437, idFlex: "48669881276", referenciaExterna: "9007199254740993", estado: "Entregado" }];
+  const columnas = [{ clave: "id", titulo: "Viaje", tipo: "viaje" as const }];
+  for (const id of ["33047437", "48669881276", "9007199254740993", "9.007.199.254.740.993"]) {
+    assert.equal(filtrarFilas(casos, columnas, {}, id).length, 1);
+    assert.equal(filtrarFilas(casos, columnas, { estado: ["Devuelto"] }, id).length, 0);
+  }
+  assert.equal(filtrarFilas(casos, columnas, {}, "9007199254740992").length, 0);
+});
+
 test("los filtros siguen funcionando cuando el navegador bloquea localStorage", (t) => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
   Object.defineProperty(globalThis, "window", { configurable: true, value: { localStorage: {

@@ -1,5 +1,8 @@
 "use server";
 
+import { identificadorViaje } from "@/lib/identificadores-viaje";
+import { resolverViajeParaEdicion } from "@/lib/rapiboy-data";
+
 import { updateTag } from "next/cache";
 import { TABLA_MENSUAL, TABLA_MENSUAL_HISTORICO } from "@/lib/config";
 import { usuarioActual } from "@/lib/sesion";
@@ -110,10 +113,15 @@ async function idYaCargado(id: number): Promise<boolean> {
   return false;
 }
 
-export async function agregarPaquete(id: number, datos: DatosPaquete, esSiniestro = false): Promise<Resultado> {
+export async function agregarPaquete(entrada: string | number, datos: DatosPaquete, esSiniestro = false): Promise<Resultado> {
   const quien = await usuarioActual();
   if (!quien) return { ok: false, error: "No tenés permiso para editar." };
 
+  const buscado = identificadorViaje(typeof entrada === "number" && Number.isSafeInteger(entrada) ? String(entrada) : entrada);
+  if (!buscado) return { ok: false, error: "Ingresá un ID de paquete válido." };
+  const resuelto = await resolverViajeParaEdicion(buscado, "alta_paquete");
+  if (!resuelto.ok) return resuelto;
+  const id = Number(resuelto.id);
   const invalido = validar(id, datos);
   if (invalido) return { ok: false, error: invalido };
 
@@ -145,7 +153,11 @@ export async function agregarPaquete(id: number, datos: DatosPaquete, esSiniestr
         fecha_programado: fechaProvisoria,
       }
     : {};
-  const falla = await insertarFila(TABLA_MENSUAL, { id, ...columnas });
+  const referencias = resuelto.datos ? {
+    id_flex: resuelto.referencias.idFlex ?? null,
+    referencia_externa: resuelto.referencias.referenciaExterna ?? null,
+  } : {};
+  const falla = await insertarFila(TABLA_MENSUAL, { id, ...columnas, ...referencias });
   if (falla) return { ok: false, error: falla };
 
   updateTag("datos");

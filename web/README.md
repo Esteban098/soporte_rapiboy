@@ -55,6 +55,7 @@ Tres decisiones que vale la pena tener presentes:
 | `/tiendas` | **Ruta**: las **colectas de hoy** en vivo —se elige a qué repartidores ver y el mapa muestra solo esos, con el camino que ya hizo y las paradas que le faltan—. Ver [Tiendas](#tiendas). |
 | `/sellers` | **Base de datos · Sellers**: sellers activos, grupos de WhatsApp y distribución editable de tiendas. La tabla comienza reducida y se puede expandir. |
 | `/drivers` | **Base de datos · Drivers**: drivers activos y grupos de WhatsApp. La tabla comienza reducida y se puede expandir. |
+| `/sellers/mapa` | Mapa de ubicaciones manuales y de sistema. Abre desde el directorio en otra pestaña, con búsqueda por nombre, ID o dirección y filtros por tipo y origen. Soporte ve sellers y drivers; Comercial solo sellers. Los registros sin coordenadas válidas se cuentan, sin inventar puntos ni geocodificar en lote. |
 | `/chats-sellers` | **Chat de soporte sellers**: inbox humano/bot separado de Seguimiento. |
 
 Al abrir **Colectas** desde el tablero general, se abre una nueva pestaña con
@@ -595,18 +596,15 @@ Se corre a mano cuando cambia la cobertura, no en cada build. El JSON se
 versiona a propósito: así el build no depende de leer un binario, y el diff
 deja ver qué cambió.
 
-**Solo entran las carpetas `ZONA 1` y `ZONA 2`**: 86 polígonos que nombran las
-áreas igual que la columna `poligono` de los pedidos (`ECATEPEC CENTRO`,
-`ALVARO OBREGON A`), que es lo que hace comparable el resultado con un caso. El
-KMZ trae además capas por código postal —`Iztapalapa`, `Iztacalco`, `Tláhuac`—
-y una `Capa sin título` con doce polígonos sin nombre; el script las descarta
-(`ZONAS` en `scripts/cobertura.mts`). El recorte no achica la cobertura en la
-práctica: el área que cubrían solo ellas es el 1% del total, en bordes finos.
+**Solo entran las carpetas `ZONA 1` y `ZONA 2`**. La versión actual tiene
+87 polígonos, 41 en Zona 1 y 46 en Zona 2. Zona 1 incluye los contornos
+actualizados de Azcapotzalco A, B y C, y de Ecatepec Centro A y B. El generador
+conserva los nombres del KML y selecciona las dos zonas operativas mediante
+`ZONAS` en `scripts/cobertura.mts`.
 
-Los polígonos se pisan un poco al tocarse —alrededor del 1% del área cae en
-dos—, así que `ubicarPunto()` devuelve todos los que cubren un punto en vez de
-elegir uno. Por lo mismo el mapa se dibuja con relleno opaco: con transparencia
-los solapes suman y dibujan una costura más oscura en cada límite.
+Los polígonos pueden superponerse, así que `ubicarPunto()` devuelve todos los
+que cubren un punto. El mapa usa rellenos opacos para evitar que los solapes
+se oscurezcan.
 
 El JSON guarda dos versiones de cada contorno: `contorno`, completo, es el que
 decide si un domicilio entra; `trazo`, simplificado con Douglas-Peucker a
@@ -829,10 +827,14 @@ todo. Repetir la función es seguro.
   convertir ni asumir una moneda que la consulta no informa.
 - `valor_70` es una columna generada por Postgres: `round(valor_producto * 0.70, 2)`.
   Si falta el valor declarado, también queda en `null`.
-- `cobrado` es booleano, por defecto `false`. Se marca o desmarca desde las
-  tablas de Siniestrados, tanto operativa como histórica, con sesión válida.
-  La edición registra al operador y la fecha en `editado_por` y `editado_en`.
-  n8n no modifica esta marca; la rotación la conserva y recalcula el 70%.
+- `siniestro_avisado` y `cobrado` son booleanos manuales. El circuito admite
+  pendiente, avisado y cobrado: puede haber aviso sin cobro, pero nunca cobro
+  sin aviso. Marcar Cobrado activa Avisado en la misma transacción; desmarcarlo
+  conserva Avisado. Ambos checks se editan tanto en operación como en histórico,
+  registran operador y fecha, se auditan y quedan protegidos de los refrescos.
+- La tabla se ubica debajo del gráfico y abre en variante compacta con ID,
+  Estado, Driver, Seller, Monto, Monto 70%, Avisado, Cobrado, Motivo y
+  Comentario. El selector de columnas permite recuperar el resto.
 - `motivo_siniestro` y `comentario_siniestro` son campos manuales de
   Siniestrados. El motivo se elige entre **Perdido en Deposito**, **Roto**,
   **Perdido por driver**, **Mal entregado** y **Otros**; el comentario es texto
@@ -886,6 +888,11 @@ Mensual e Histórico: si **Actualizar** o cualquier upsert automático intenta
 mandar un valor distinto, la base conserva el último valor auditado. Solo la
 función transaccional del checkbox puede registrar primero una nueva decisión y
 aplicarla.
+
+Finalmente, ejecutar `supabase/migracion-56-siniestrados-avisado.sql`. Agrega
+Avisado a Mensual e Histórico, migra todo cobro existente como ya avisado,
+instala la restricción `cobrado => avisado`, audita el nuevo check y reinstala
+la rotación para conservar ambas marcas. No modifica importes ni elimina casos.
 
 La migración no intenta reconstruir checks históricos perdidos. Para recuperar
 esos valores hace falta un backup o una lista confirmada de viajes cobrados;
@@ -1069,12 +1076,19 @@ Se carga el id del caso, driver, seller, un comentario y, si hace falta, fotos o
 reporte queda **abierto** hasta que alguien lo cierra; al cerrarlo se registra
 quién fue.
 
-La pantalla ofrece tres vistas sobre la misma cola: **Resumen** reúne KPI
+La pantalla inicia en **Mis casos** y **Tablero**. Cada usuario ve sus casos
+tomados en cualquiera de los dos lugares y los que cerró dentro del período.
+**Todos** permite consultar la cola completa y sumarse sin desplazar a nadie.
+Las tomas se conservan al cambiar de usuario, turno, cerrar o reabrir; solo se
+quitan mediante una salida explícita. Los abiertos antiguos no se pierden al
+cambiar el período. Los enlaces de notificaciones abren Todos cuando hace falta.
+
+La pantalla conserva tres vistas sobre la misma cola: **Resumen** reúne KPI
 —incluido **Casos abiertos**, que suma los reportes sin tomar y tomados—,
 actividad reciente, carga del equipo y gráficas; **Lista** presenta los campos
 operativos en una tabla con acciones; **Tablero** distribuye las tarjetas entre
 **Abierto** (rojo), **Tomado** (índigo) y **Cerrado** (verde). Las tres
-comparten búsqueda y filtro por responsable (míos, sin tomar o una persona).
+comparten búsqueda y filtro por responsable (sin tomar o una persona).
 Lista y Tablero agrupan además los pendientes por quien los tomó y los cerrados
 por quien los cerró, con divisores punteados sutiles. Los pendientes sin tomar
 y los cierres antiguos sin un cierre registrado permanecen diferenciados. Cada
@@ -1094,13 +1108,30 @@ notificación también incorpora su reporte aunque esté fuera del período.
 
 Lo que conviene saber:
 
-- **Tomado no es un estado de la base.** Es `tomado_por` / `tomado_en` sobre un
+- **Hasta dos responsables, sin perder la toma anterior.** `tomado_por` /
+  `tomado_en` y `tomado_por_2` / `tomado_en_2` son dos lugares sobre un
   reporte `abierto`, así que un tomado cuenta como abierto en los totales y en
-  el tiempo de resolución. Se toma con el checkbox de la tarjeta; la condición
-  viaja dentro del mismo PATCH, y si dos personas lo marcan a la vez gana una
-  y la otra ve quién lo tiene. Soltarlo puede quien lo tomó o un admin. Al
-  cerrar se conserva quién lo tomó; al reabrir se limpia. En una base
-  existente, ejecutar `supabase/migracion-11-seguimiento-tomado.sql`.
+  el tiempo de resolución. El checkbox toma el primer lugar o permite
+  **Sumarme** al segundo; el máximo se controla atómicamente en Postgres, no
+  solo en la pantalla. Soltar solo retira al usuario actual y conserva al otro
+  con su fecha original. Un administrador puede retirar a una persona desde
+  el detalle. El mismo caso aparece en las dos bandejas, pero cuenta una sola
+  vez en los totales; la carga por usuario lo acredita a ambos.
+- **Necesita atención.** La tarjeta avisa cuando una toma activa supera las
+  48 horas sin cerrar. Con dos responsables cuenta la toma más antigua vigente,
+  no la creación del reporte; se actualiza cada minuto y no aparece en cerrados.
+  Las acciones muestran texto y el historial presenta una línea de tiempo con
+  autor, fecha y tipo de aporte.
+  El detalle compacto incorpora los comentarios de cada autor en orden de fecha,
+  con acceso a los anteriores, y consulta el domicilio del paquete en RapiboyData
+  al desplegarlo. No consulta todos los paquetes al abrir el tablero.
+- **Comentarios con historial.** El botón Historial abre una ventana
+  sencilla para agregar novedades con autor y fecha. No reemplazan el motivo.
+  Corregir el motivo desde Editar conserva el texto anterior. La importación
+  inicial se identifica como texto legado; no inventa intervenciones pasadas.
+  Los reintentos no duplican comentarios y una edición obsoleta no sobrescribe
+  un cambio nuevo. Instalar `supabase/migracion-55-seguimiento-dos-responsables.sql`
+  antes de desplegar. No se modifican los flujos de n8n ni los perfiles.
 - **Las tarjetas no se arrastran.** Tomar y cerrar escriben en la base y dejan
   firmado quién lo hizo; un arrastre accidental no debería poder hacer eso.
 
@@ -1176,8 +1207,8 @@ condición:
 - Los paquetes abiertos con más de dos días sin movimiento se agrupan en una
   única alerta por estado para perfiles **Administrador** y **Operador**; el rol
   Comercial no las recibe. Al tocar el aviso se abre Demorados.
-- Un seguimiento tomado que lleva más de tres días abierto se avisa solo a la
-  persona que lo tomó. Al tocarlo se abre ese seguimiento.
+- Un seguimiento tomado que lleva más de tres días abierto se avisa solo a sus
+  responsables operativos activos (hasta dos). Al tocarlo se abre ese seguimiento.
 
 Al adoptar la agrupación se debe ejecutar también
 `supabase/migracion-31-agrupar-alertas-demora.sql`; elimina las alertas previas
@@ -1297,6 +1328,17 @@ Instalar web/supabase/migracion-52-asistente-extension.sql antes de generar la
 primera vinculación. La extensión conserva hasta 12 mensajes solamente en RAM;
 cerrar Firefox los elimina. La URL oficial es
 `https://soporte-rapiboy.vercel.app/api/asistente/extension`.
+
+La versión 3.2.0 agrega, solo en WhatsApp Web, dos bandejas configurables por
+label y un resumen contextual de la tienda. La extensión llama a
+`POST /api/operacion/extension` con el mismo Bearer personal. La ruta consulta
+WAHA en el servidor usando `WAHA_BASE_URL`, `WAHA_API_KEY` y
+`WAHA_SESSION_EXTENSION`; la clave nunca se serializa. Si WAHA está sin
+configurar o temporalmente caído, devuelve los grupos y labels del último
+directorio de sellers/drivers guardado en Supabase, sin extractos ni no leídos.
+El resumen cruza el ID del seller con Mensual y Seguimiento para mostrar casos
+abiertos, demorados, no entregados y siniestros. Las dos barras se pueden
+replegar y heredan las variables de tema y fuente de WhatsApp.
 
 ## Gráficos atados a la tabla
 
@@ -1423,3 +1465,18 @@ individualmente.
 Se agregan volumen de cierres por día de la semana y ranking de fechas con más
 devoluciones: usan la fecha real Devuelto en México, omiten domingos y no duplican
 un mismo paquete/fecha que aparece en varios meses seleccionados.
+
+## Identificadores de paquetes
+
+La misma celda muestra, cuando existen, `Viaje.Id`, `Viaje.IdFlex` y
+`Viaje.ReferenciaExterna` en ese orden. La referencia externa va en negrita.
+Los enlaces, escrituras y cruces con Seguimiento siguen usando `Viaje.Id`.
+Pegar cualquiera de los tres números permite buscarlo en el tablero y consultar
+el paquete desde el Asistente y el chat de sellers. Si una referencia identifica
+varios viajes, para operar hace falta el ID de Rapiboy.
+
+Aplicar `supabase/migracion-57-identificadores-viaje.sql` antes de desplegar
+la web o actualizar n8n. El índice de Supabase se alimenta con los flujos;
+la resolución en RapiboyData busca referencias de los últimos 90 días cuando
+todavía no están en ese índice. Para períodos anteriores, refrescar los rangos
+históricos que se quieran completar.

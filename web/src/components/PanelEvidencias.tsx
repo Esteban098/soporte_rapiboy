@@ -7,7 +7,7 @@ import { actualizarConfiguracionEvidencias, reabrirEvidencia, revisarEvidencia, 
 import type { DecisionEvidencia, EvidenciaPanel, ScoreDriver } from "@/lib/evidencias";
 import { ETIQUETA_HORA_PLATAFORMA, ZONA_PLATAFORMA } from "@/lib/zona-horaria";
 import { ETIQUETAS_GEOGRAFIA } from "@/lib/evidencias-geografia";
-import { enlaceViaje } from "@/lib/enlaces";
+import { IdPaquete } from "./IdPaquete";
 import { TablaOrdenable } from "./TablaOrdenable";
 import { MapaEvidencia } from "./MapaEvidencia";
 import estilos from "./evidencias.module.css";
@@ -31,7 +31,7 @@ export function PanelEvidencias({ pendientesHoy, pendientesAnteriores, revisadas
   const [detalleMapa, setDetalleMapa] = useState<EvidenciaPanel | null>(null);
   const coincide = (item: EvidenciaPanel) => {
     const texto = busqueda.trim().toLocaleLowerCase("es");
-    if (texto && ![item.idViaje, item.driver, item.domicilio, item.estadoEvento, item.motivo].some((v) => String(v ?? "").toLocaleLowerCase("es").includes(texto))) return false;
+    if (texto && ![item.idViaje, item.idFlex, item.referenciaExterna, item.driver, item.domicilio, item.estadoEvento, item.motivo].some((v) => String(v ?? "").toLocaleLowerCase("es").includes(texto))) return false;
     return filtro === "todos" || (filtro === "visual" && problemaVisual(item)) ||
       (filtro === "geografico" && problemaGeo(item)) || (filtro === "ambas" && problemaVisual(item) && problemaGeo(item));
   };
@@ -65,7 +65,7 @@ export function PanelEvidencias({ pendientesHoy, pendientesAnteriores, revisadas
       </> : vista === "coordenadas" ? <>
         <div className={estilos.head}><div><h2>Validación geográfica</h2><p>Últimas 50 procesadas. Entregas y visitas no entregadas; se omiten IDs con datos de tienda.</p></div><span className={estilos.contador}>{coordenadas.length} resultados</span></div>
         <div className={estilos.tablaWrap}><TablaOrdenable filas={coordenadas} claveFila={(item) => item.id} columnas={[
-          { clave: "viaje", titulo: "Viaje", valor: (item) => item.idViaje, render: (item) => <LinkViaje id={item.idViaje} /> },
+          { clave: "viaje", titulo: "Viaje", valor: (item) => item.idViaje, render: (item) => <LinkViaje item={item} /> },
           { clave: "driver", titulo: "Driver", valor: (item) => item.driver },
           { clave: "domicilio", titulo: "Domicilio", valor: (item) => item.domicilio, render: (item) => <span className={estilos.domicilioTabla}>{item.domicilio || "No informado"}{item.domicilioActual ? <small className={estilos.fuenteDomicilio}>Referencia actual del tracker</small> : null}</span> },
           { clave: "estado", titulo: "Estado del evento", valor: (item) => item.estadoEvento, render: (item) => <>{item.estadoEvento || "No informado"}{item.visitadoEvento ? <small> · Visitado</small> : null}</> },
@@ -97,7 +97,9 @@ export function PanelEvidencias({ pendientesHoy, pendientesAnteriores, revisadas
 }
 
 function Vacio({ texto }: { texto: string }) { return <div className={estilos.vacio}><span aria-hidden="true">✓</span><p>{texto}</p></div>; }
-function LinkViaje({ id }: { id: number }) { return <a className={estilos.linkViaje} href={enlaceViaje(id)} target="_blank" rel="noreferrer">#{id} ↗</a>; }
+function LinkViaje({ item }: { item: EvidenciaPanel }) {
+  return <IdPaquete id={item.idViaje} idFlex={item.idFlex} referenciaExterna={item.referenciaExterna} prefijo="#" />;
+}
 function fecha(valor: string) { return new Date(valor).toLocaleString("es-AR", { timeZone: ZONA_PLATAFORMA }) + " " + ETIQUETA_HORA_PLATAFORMA; }
 
 function puedeMostrarMapa(item: EvidenciaPanel) { return problemaGeo(item) && Boolean(item.puntoEvento && item.puntoDestino); }
@@ -212,7 +214,7 @@ function Caso({ item, revisado = false, onMapa, seleccion, bloqueado = false }: 
     iniciar(async () => { const r = await revisarEvidencia(item.id, decision, comentario); setMensaje(r.ok ? "Revisión guardada." : r.error); if (r.ok) router.refresh(); });
   }
   return <article className={estilos.caso} id={"revision-" + item.id}>
-    <div className={estilos.casoHead}><div>{seleccion ? <input type="checkbox" aria-label={`Seleccionar evidencia del viaje ${item.idViaje}`} checked={seleccion.marcada} disabled={pendiente || bloqueado} onChange={(e) => seleccion.cambiar(e.target.checked)} /> : null}<LinkViaje id={item.idViaje} /><span className={estilos.driver}>{item.driver}</span></div><span className={estilos.detalle}>{fecha(item.evidenciaEn)}</span></div>
+    <div className={estilos.casoHead}><div>{seleccion ? <input type="checkbox" aria-label={`Seleccionar evidencia del viaje ${item.idViaje}`} checked={seleccion.marcada} disabled={pendiente || bloqueado} onChange={(e) => seleccion.cambiar(e.target.checked)} /> : null}<LinkViaje item={item} /><span className={estilos.driver}>{item.driver}</span></div><span className={estilos.detalle}>{fecha(item.evidenciaEn)}</span></div>
     <p className={estilos.domicilio}><span>Domicilio de destino{item.domicilioActual ? " · referencia actual del tracker" : ""}</span>{item.domicilio || "No informado en esta evidencia"}</p>
     <div className={estilos.casoContenido}>
       {item.fotoUrl ? <a className={estilos.preview} href={item.fotoUrl} target="_blank" rel="noreferrer"><Image src={item.fotoUrl} alt={"Evidencia del viaje " + item.idViaje} width={500} height={260} unoptimized /><span>Abrir foto ↗</span></a> : <div className={estilos.sinFoto}>Vista previa no disponible</div>}

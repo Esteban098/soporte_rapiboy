@@ -83,6 +83,8 @@ export const FILTROS_PEDIDO: Filtro[] = [
 export function filasDePedidos(pedidos: Pedido[], hoy = Date.now()): Fila[] {
   return pedidos.map((pedido) => ({
     id: pedido.id,
+    idFlex: pedido.idFlex ?? null,
+    referenciaExterna: pedido.referenciaExterna ?? null,
     quieto: diasSinMovimiento(pedido, hoy),
     estado: pedido.estado,
     caso: pedido.cerrado ? "Cerrado" : "Abierto",
@@ -93,6 +95,7 @@ export function filasDePedidos(pedidos: Pedido[], hoy = Date.now()): Fila[] {
     tienda: pedido.tienda,
     valorProducto: pedido.valorProducto,
     valor70: pedido.valor70,
+    siniestroAvisado: pedido.siniestroAvisado,
     cobrado: pedido.cobrado,
     motivoSiniestro: pedido.motivoSiniestro,
     comentarioSiniestro: pedido.comentarioSiniestro,

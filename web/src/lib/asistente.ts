@@ -16,6 +16,7 @@
 import type { Cancelado } from "./cancelados";
 import type { Asignacion, Colecta } from "./colectas";
 import { enlaceFotoEntrega, enlaceViaje } from "./enlaces";
+import { identificadorViaje, identificadoresEnTexto } from "./identificadores-viaje";
 import type { Pedido } from "./normalizar";
 import { etapaDe, nombreDePersona, type EtapaSeguimiento, type Seguimiento } from "./seguimiento";
 import { esSiniestrado } from "./siniestrados";
@@ -94,13 +95,7 @@ export function preguntaOperativaEnContexto(historial: MensajeChat[]): boolean {
  * recorrido normal del asistente.
  */
 export function idDePrimeraConsulta(texto: string): string | null {
-  const candidatos = [
-    ...(texto.match(/\b\d{7,9}\b/g) ?? []),
-    ...(texto.match(/\b\d{1,3}(?:\.\d{3}){2,3}\b/g) ?? []),
-  ];
-  const ids = [...new Set(candidatos.map((valor) => idValido(valor)).filter((valor): valor is string =>
-    Boolean(valor && /^\d{7,9}$/.test(valor)),
-  ))];
+  const ids = identificadoresEnTexto(texto);
   return ids.length === 1 ? ids[0] : null;
 }
 
@@ -147,6 +142,7 @@ export function instrucciones(momento = new Date()): string {
     "  conservá como contexto ese ID y respondé la consulta puntual sin volver a repetir toda la ficha, salvo",
     "  que el operador la pida otra vez.",
     "- buscar_paquete consulta primero el sistema de Rapiboy (RapiboyData) y lo cruza con el tablero:",
+    "  Acepta ID de Rapiboy, ID Flex o referencia externa. Pasá el identificador completo como texto. Si es ambiguo, pedí el ID de Rapiboy.",
     "  - `sistema` manda para el estado actual, el domicilio, el polígono, la tienda, los comentarios, la evidencia y los movimientos.",
     "  - `tablero` es lo que trabajó el equipo: caso de entrega fallida, siniestro y cobro, reclamo y",
     "    aviso de la tienda, reportes de seguimiento, cancelación y ruta del día.",
@@ -235,14 +231,14 @@ export const HERRAMIENTAS = [
     function: {
       name: "buscar_paquete",
       description:
-        "Consulta un paquete por su ID de viaje: primero en el sistema de Rapiboy (estado actual, domicilio, " +
+        "Consulta un paquete por ID de Rapiboy, ID Flex o referencia externa: primero en RapiboyData (estado actual, domicilio, " +
         "polígono, tienda, comentarios del motoboy y del operador, evidencia y últimos movimientos) y después " +
         "lo cruza con el tablero: caso de entrega fallida, siniestro " +
         "y cobro, reclamo y aviso de la tienda, reportes de seguimiento, cancelación y ruta del día. " +
         "Es la herramienta para cualquier pregunta sobre un paquete puntual.",
       parameters: {
         type: "object",
-        properties: { id: { type: "string", description: "ID de viaje, solo dígitos." } },
+        properties: { id: { type: "string", description: "ID de Rapiboy, ID Flex o referencia externa numérica, como texto." } },
         required: ["id"],
         additionalProperties: false,
       },
@@ -332,7 +328,7 @@ export const HERRAMIENTAS = [
           caso_id: { type: "string", description: "ID del caso reportado." },
           persona: {
             type: "string",
-            description: "Correo o parte del correo de quien lo creó, lo tomó o lo cerró.",
+            description: "Correo o parte del correo de quien lo creó, lo tomó (hasta dos responsables) o lo cerró.",
           },
           texto: { type: "string", description: "Texto a buscar en el comentario, driver o seller." },
           limite: LIMITE,
@@ -494,8 +490,7 @@ export function diaValido(valor: string | null): string | null {
 }
 
 export function idValido(valor: string | null): string | null {
-  const limpio = valor?.replace(/[\s#.,]/g, "") ?? "";
-  return /^\d{1,12}$/.test(limpio) ? limpio : null;
+  return identificadorViaje(valor);
 }
 
 /* ---------------------------------------------------------------------------
@@ -591,6 +586,8 @@ const fecha = diaLegible;
 export function pedidoParaModelo(pedido: Pedido) {
   return {
     id: pedido.id,
+    id_flex: pedido.idFlex ?? null,
+    referencia_externa: pedido.referenciaExterna ?? null,
     mes: pedido.mes,
     estado: pedido.estado,
     caso: pedido.cerrado ? "cerrado" : "abierto",
@@ -617,6 +614,7 @@ export function canceladoParaModelo(cancelado: Cancelado) {
   return {
     id: cancelado.id,
     id_meli: cancelado.idMeli || null,
+    referencia_externa: cancelado.referenciaExterna ?? null,
     tienda: cancelado.tienda || null,
     estado_rapiboy: cancelado.estadoRbp || null,
     estado_meli: cancelado.estadoMeli || null,
@@ -631,10 +629,13 @@ export function reporteParaModelo(reporte: Seguimiento) {
   return {
     enlace_reporte: `/seguimiento?reporte=${reporte.id}`,
     caso_id: reporte.casoId,
+    id_flex: reporte.idFlex ?? null,
+    referencia_externa: reporte.referenciaExterna ?? null,
     etapa: etapaDe(reporte) as EtapaSeguimiento,
     creado: momentoLegible(reporte.creado),
     creado_por: persona(reporte.creadoPor),
     tomado_por: persona(reporte.tomadoPor),
+    tomado_por_2: persona(reporte.tomadoPor2 ?? null),
     cerrado_por: persona(reporte.atendidoPor),
     cerrado_en: momentoLegible(reporte.atendidoEn),
     driver: reporte.driver,
@@ -647,6 +648,8 @@ export function reporteParaModelo(reporte: Seguimiento) {
 export function paqueteEnRutaParaModelo(paquete: PaqueteFila) {
   return {
     id_viaje: paquete.id_viaje,
+    id_flex: paquete.id_flex ?? null,
+    referencia_externa: paquete.tracking_id !== String(paquete.id_viaje) ? paquete.tracking_id : null,
     estado: paquete.nombre_estado ?? "Estado no informado",
     dia_de_la_ruta: diaLegible(paquete.fecha_ruta),
     id_motoboy: paquete.id_motoboy,
@@ -747,7 +750,9 @@ function redondear(valor: number | null): number | null {
 export function historialParaModelo(crudo: unknown, maxMovimientos = 60) {
   const datos = (crudo && typeof crudo === "object" ? crudo : {}) as Record<string, unknown>;
   const id = typeof datos.id === "string" || typeof datos.id === "number" ? String(datos.id) : null;
-  if (datos.encontrado !== true) return { encontrado: false, id };
+  if (datos.encontrado !== true) return datos.ambiguo === true
+    ? { encontrado: false, id, ambiguo: true, error: "El identificador corresponde a varios viajes. Indicá el ID de Rapiboy." }
+    : { encontrado: false, id };
 
   const viaje = (datos.viaje && typeof datos.viaje === "object" ? datos.viaje : {}) as Record<string, unknown>;
   const cadena = (valor: unknown) => (typeof valor === "string" && valor.trim() ? valor.trim() : null);
@@ -772,6 +777,8 @@ export function historialParaModelo(crudo: unknown, maxMovimientos = 60) {
     id,
     estado_actual: cadena(viaje.estado_actual),
     tracking_id: cadena(viaje.tracking_id) ?? id,
+    id_flex: cadena(viaje.id_flex),
+    referencia_externa: cadena(viaje.referencia_externa),
     referencia_auxiliar: cadena(viaje.referencia_auxiliar),
     id_usuario: numero(viaje.id_usuario),
     id_reserva: numero(viaje.id_reserva),
@@ -834,6 +841,7 @@ export function fichaInicialPaquete(crudo: unknown, idSolicitado: string): strin
     typeof valor === "string" && valor.trim() ? valor.trim() : null;
 
   const raiz = registro(crudo);
+  if (typeof raiz.error === "string") return raiz.error;
   const sistema = registro(raiz.sistema);
   const tablero = registro(raiz.tablero);
   const cruce = registro(raiz.cruce);
@@ -855,7 +863,9 @@ export function fichaInicialPaquete(crudo: unknown, idSolicitado: string): strin
     cadena(enRuta.comentario_operador) ?? "Sin comentario";
   const evidencia = cadena(sistema.evidencia_foto) ?? cadena(enRuta.enlace_evidencia) ??
     cadena(caso.enlace_evidencia);
-  const enlaceRapiboy = cadena(raiz.enlace_rapiboy) ?? cadena(sistema.enlace_rapiboy) ?? enlaceViaje(idSolicitado);
+  const enlaceRapiboy = cadena(raiz.enlace_rapiboy) ?? cadena(sistema.enlace_rapiboy);
+  const flex = cadena(sistema.id_flex) ?? cadena(caso.id_flex) ?? cadena(enRuta.id_flex);
+  const referencia = cadena(sistema.referencia_externa) ?? cadena(caso.referencia_externa) ?? cadena(enRuta.referencia_externa);
 
   const etapas = new Map<string, number>();
   for (const reporte of reportes) {
@@ -870,6 +880,8 @@ export function fichaInicialPaquete(crudo: unknown, idSolicitado: string): strin
 
   const lineas = [
     `**ID ${id} · ${estado}**`,
+    ...(flex ? [`- ID Flex: ${flex}`] : []),
+    ...(referencia ? [`- Referencia externa: **${referencia}**`] : []),
     `- Domicilio: ${domicilio}`,
     `- Polígono: ${poligono}`,
     `- Tienda: ${tienda}`,
@@ -884,7 +896,7 @@ export function fichaInicialPaquete(crudo: unknown, idSolicitado: string): strin
     const enlace = cadena(reporte.enlace_reporte);
     if (enlace) lineas.push(`[Ver seguimiento](${enlace})`);
   }
-  lineas.push(`[Abrir en Rapiboy](${enlaceRapiboy})`);
+  if (enlaceRapiboy) lineas.push(`[Abrir en Rapiboy](${enlaceRapiboy})`);
   return lineas.join("\n");
 }
 

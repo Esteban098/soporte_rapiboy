@@ -12,6 +12,20 @@ No se ejecuta ni aparece en otros sitios. La conversación
 vive en la memoria del proceso de fondo y desaparece al cerrar Firefox; no se
 escribe en el almacenamiento local.
 
+Desde la versión 3.2.0 WhatsApp Web suma un espacio operativo integrado con su
+misma tipografía, variables de color y temas. A la izquierda aparecen dos
+bandejas por etiqueta —`Esteban` y `Drivers` por defecto—, configurables desde
+el engranaje. WAHA entrega labels, chats, extractos y no leídos; si no está
+disponible, la extensión usa el último directorio sincronizado de Supabase.
+
+Al seleccionar un grupo vinculado, el panel derecho muestra el resumen de la
+tienda, casos abiertos, Seguimientos, demorados, no entregados y siniestros. El
+agente conserva la interfaz lateral de 3.0.3 y se abre desde **Asistente**. El
+botón **Cargar seguimiento** detecta un ID de viaje reciente y crea el reporte
+por `/api/seguimiento/extension`; driver y seller se completan desde
+RapiboyData si quedan vacíos. WAHA y Supabase se consultan exclusivamente en el
+servidor: su API key nunca entra en el paquete ni en WhatsApp Web.
+
 ## Vincular el Asistente
 
 1. En la plataforma, abrir **Mi perfil → Asistente en Firefox**.
@@ -28,7 +42,8 @@ Cada persona usa su propio token, válido por 180 días y revocable desde Mi
 perfil. Supabase guarda únicamente SHA-256 del token, vinculado por FK a
 perfiles.id; desactivar el perfil también corta el acceso. La tabla se crea con
 web/supabase/migracion-52-asistente-extension.sql y tiene RLS sin políticas
-públicas.
+públicas. El endpoint de Seguimiento vuelve a comprobar el token y el perfil en
+cada consulta o alta; los perfiles comerciales continúan excluidos.
 
 ## Instalación permanente (lo que usan los operadores)
 
@@ -67,7 +82,7 @@ resultado queda en `artefactos/`, con un nombre generado por AMO
 (`<hash>-<version>.xpi`). Conviene renombrarlo antes de repartirlo:
 
 ```bash
-mv artefactos/*-3.0.3.xpi artefactos/asistente-rapiboy-3.0.3.xpi
+mv artefactos/*-3.2.0.xpi artefactos/rapiboy-herramientas-3.2.0.xpi
 ```
 
 Renombrar no invalida la firma: va dentro del paquete, no en el nombre.

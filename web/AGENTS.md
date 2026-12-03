@@ -131,17 +131,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - `seguimiento` usa solamente los estados `abierto` y `cerrado` en la columna
   `estado`; cualquier `tomado` legado ahí se migra a abierto. **Tomado** es
   `tomado_por` / `tomado_en` sobre un reporte abierto: cuenta como abierto en
-  totales y tiempo de resolución, se toma y suelta con un PATCH condicional
-  (solo quien lo tomó o un admin lo suelta) y se limpia al reabrir. Seguimiento
-  ofrece Turnos (inicial), Resumen, Lista y Tablero. La migración 54 agrega
-  pases con próximo paso y revisión, actividad por autor y lecturas individuales;
-  ver `docs/seguimiento-turnos.md`. Los horarios de soporte son argentinos,
-  configurables desde Perfil; los domingos no empieza ningún turno. El reloj
-  no libera casos automáticamente. Pasar o continuar no reinicia `abierto_en`.
-  Las acciones nuevas usan RPC con bloqueo y versión para evitar pisar gestiones
-  simultáneas. Los comentarios nuevos se agregan a la actividad sin reemplazar
-  el comentario original ni cambiar al responsable. Validar con `test:turnos`
-  y la prueba SQL aislada documentada. Los cerrados se consultan por semana o mes
+  totales y tiempo de resolución. La migración 55 agrega `tomado_por_2` /
+  `tomado_en_2`: máximo dos responsables distintos, con RPC y bloqueo de fila.
+  Sumarse no desplaza al primero; retirarse solo quita a quien lo pidió (un
+  admin puede retirar a otra persona explícitamente). Cerrar o reabrir conserva
+  ambas tomas; cambiar de turno no las modifica. Seguimiento abre en Tablero y
+  **Mis casos**, con acceso a **Todos**, Resumen y Lista. Mis casos incluye las
+  dos posiciones y los cierres propios; no es una nueva frontera de permisos.
+  La vista opcional Turnos conserva la migración 54 y los horarios de Perfil;
+  no reemplaza el Tablero ni la colaboración de dos responsables. Ver
+  `docs/seguimiento-turnos.md`. Los cerrados se consultan por semana o mes
   de México; todos los abiertos permanecen visibles aunque sean anteriores al
   período para que ningún pendiente desaparezca de la operación. Resumen suma
   la opción Todos para métricas históricas; Lista y Tablero no cargan el
@@ -161,7 +160,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   También crea alertas deduplicadas: los paquetes abiertos con más de dos días
   sin movimiento se agrupan en una alerta por estado para admin y operador
   (nunca Comercial); un seguimiento
-  tomado con más de tres días abierto se avisa solo a quien lo tomó. Instalar
+  tomado con más de tres días abierto se avisa solo a sus responsables
+  operativos activos (hasta dos), una alerta deduplicada por destinatario. Instalar
   `supabase/migracion-30-alertas-operativas.sql` y luego
   `supabase/migracion-31-agrupar-alertas-demora.sql` después de la migración 12.
   Cada reporte conserva `driver` y `seller`
@@ -177,18 +177,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `comentario_actualizado_en`: se escriben únicamente cuando cambia el texto,
   no al tomar, soltar, cerrar o editar solo responsables. La tarjeta usa esos
   campos para hacer visible que otra persona agregó información.
-- La pantalla móvil **Bodega** (`/bodega`) consulta hoy en México y tiene un
-  rol exclusivo `bodeguero`, bloqueado en el resto de rutas y acciones. Instalar
-  migración 55; ver `docs/bodega-sla.md`. El flujo 22 consulta SLA, coordenadas
-  y domicilio de destino sin descargar fotos, con los bloqueos existentes del
-  Tracker. No agregar agendas ni polling: solo consulta al abrir/recargar o
-  al pulsar Actualizar todo. El detalle por driver incluye las copias de análisis
-  vigentes mediante URLs firmadas, sin volver a analizar ni crear copias.
-  Mostrar domicilio, no números de parada como etiqueta, y ordenar por nombre,
-  SLA, pendientes, paquetes o salida. Conservar retiro al cambiar estado y limpiarlo al cambiar
-  reserva/jornada; una visita acredita salida pero no informa su hora.
-  Ejecutar `test:bodega`, la prueba SQL y la revisión móvil documentadas.
-
+  `supabase/migracion-55-seguimiento-dos-responsables.sql` debe instalarse antes
+  de desplegar esta versión. `seguimiento_comentarios` agrega aportes firmados
+  y conserva el texto anterior de las correcciones del motivo. El backfill es
+  una fotografía legada, no un historial reconstruido. Los nuevos comentarios
+  no reemplazan el motivo ni alteran las tomas; el último se cachea en
+  `ultimo_comentario*`. Las ediciones y los cierres usan `revision` para evitar
+  sobrescrituras; la adición de comentarios es transaccional e idempotente.
+  No agregar bandejas compartidas, nuevos estados, próximos pasos ni rotaciones
+  automáticas: se conserva el diseño simple anterior y los horarios no intervienen.
 - El **live tracker** vive en sus tablas operativas —`tracker_drivers`,
   `tracker_paquetes`, `tracker_sincronizaciones`, `tracker_demoras`— y no toca ninguna de las
   anteriores. Es la foto de la jornada en curso, no un histórico: la clave de
@@ -330,6 +327,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   tablas con una cantidad inicial reducida; el resto se despliega a pedido. Las
   tablas especiales que no usan `Tabla.tsx` pasan por `TablaOrdenable.tsx` para
   conservar el mismo ordenamiento por encabezado que Ayer.
+  `/sellers/mapa` abre en otra pestaña desde una ubicación o el enlace del
+  directorio, con búsqueda por nombre, ID o domicilio y filtros por tipo y origen.
+  Manual y sistema se conservan como puntos distintos; no fusionar sucursales.
+  Solo admin/operador reciben los domicilios de drivers en este mapa conjunto,
+  autorizado para Base de datos; Comercial recibe exclusivamente sellers.
+  Nulos y `0, 0` no se dibujan ni se presentan como ubicaciones manuales válidas.
 
 - El chat de sellers vive en `seller_chat_conversaciones`,
   `seller_chat_mensajes`, `seller_chat_eventos`, `seller_chat_lecturas` y
@@ -664,6 +667,11 @@ Para cambios en la protección de posiciones de Colectas, ejecutar también
 Usa PostgreSQL aislado en memoria, sin credenciales ni escrituras en Supabase;
 comprueba upserts atrasados o inválidos, cambio de jornada, idempotencia y permisos.
 
+Para Seguimiento con dos responsables ejecutar también
+`node --conditions=react-server --import tsx scripts/seguimiento-colaboracion.test.mts`
+y `PGLITE_MODULE=/ruta/temporal/node_modules/@electric-sql/pglite/dist/index.js node --import tsx scripts/seguimiento-dos-responsables-sql.test.mts`.
+La prueba SQL corre en memoria, sin acceso a Supabase ni datos reales.
+
 ## Live tracker
 
 - El universo de paquetes se acota con `Usuario.IdModalidad = 5` y
@@ -826,8 +834,9 @@ comprueba upserts atrasados o inválidos, cambio de jornada, idempotencia y perm
   entre el tracker y tiendas. Tiene tres sutilezas ya resueltas —la escala real
   en píxeles medida con `ResizeObserver`, el foco de la rueda y el re-encuadre
   durante el render—: no reimplementarlas por separado.
-- El domicilio de un repartidor es dato sensible: sale del servidor solo dentro
-  del repartidor que se está mirando, nunca como tabla completa.
+- El domicilio de un repartidor es dato sensible: fuera del mapa conjunto de
+  Base de datos (`/sellers/mapa`, solo admin/operador), sale del servidor solo
+  dentro del repartidor que se está mirando. Comercial nunca recibe estos puntos.
 - El color de cada repartidor sale de su `id`, no de su posición en la lista:
   si dependiera del orden, alguien que entra a la jornada le correría el color
   a todos los demás. La paleta está ordenada para que ids corridos —lo normal—

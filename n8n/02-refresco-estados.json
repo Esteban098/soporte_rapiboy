@@ -104,7 +104,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "-- Estado actual de los casos que ya están en la base.\nSELECT\n        V.Id,\n        U.Id AS IdUsuario,\n        (SELECT MIN(CAST(H.Fecha AS DATE)) FROM HistorialViaje H WITH (NOLOCK)\n          WHERE H.IdViaje = V.Id) AS FechaCreacion,\n        CAST(V.FechaProgramado AS DATE) AS FechaProgramado,\n        E.NombreCompleto AS Estado,\n        (SELECT TOP 1 H.Repartidor FROM HistorialViaje H WITH (NOLOCK)\n          WHERE H.IdViaje = V.Id AND H.Repartidor IS NOT NULL\n          ORDER BY H.Fecha DESC) AS Repartidor,\n        U.Alias AS Tienda,\n        V.Direccion AS Destino,\n        P.Nombre AS Poligono,\n        V.Visitas,\n        CAST(V.ValorDeclaradoCompleto AS DECIMAL(18, 2)) AS ValorProducto\n    FROM Viaje V WITH (NOLOCK)\n    JOIN Usuario U          WITH (NOLOCK) ON V.IdUsuario  = U.Id\n    LEFT JOIN EstadoViaje E WITH (NOLOCK) ON V.IdEstado   = E.Id\n    LEFT JOIN Poligono P    WITH (NOLOCK) ON V.IdPoligono = P.Id\n    WHERE V.Id IN ({{ $json.ids_concat }})\n    ORDER BY V.Id ASC"
+        "query": "-- Estado actual de los casos que ya están en la base.\nSELECT\n        V.Id, CONVERT(varchar(20), V.IdFlex) AS IdFlex, V.ReferenciaExterna AS ReferenciaExterna,\n        U.Id AS IdUsuario,\n        (SELECT MIN(CAST(H.Fecha AS DATE)) FROM HistorialViaje H WITH (NOLOCK)\n          WHERE H.IdViaje = V.Id) AS FechaCreacion,\n        CAST(V.FechaProgramado AS DATE) AS FechaProgramado,\n        E.NombreCompleto AS Estado,\n        (SELECT TOP 1 H.Repartidor FROM HistorialViaje H WITH (NOLOCK)\n          WHERE H.IdViaje = V.Id AND H.Repartidor IS NOT NULL\n          ORDER BY H.Fecha DESC) AS Repartidor,\n        U.Alias AS Tienda,\n        V.Direccion AS Destino,\n        P.Nombre AS Poligono,\n        V.Visitas,\n        CAST(V.ValorDeclaradoCompleto AS DECIMAL(18, 2)) AS ValorProducto\n    FROM Viaje V WITH (NOLOCK)\n    JOIN Usuario U          WITH (NOLOCK) ON V.IdUsuario  = U.Id\n    LEFT JOIN EstadoViaje E WITH (NOLOCK) ON V.IdEstado   = E.Id\n    LEFT JOIN Poligono P    WITH (NOLOCK) ON V.IdPoligono = P.Id\n    WHERE V.Id IN ({{ $json.ids_concat }})\n    ORDER BY V.Id ASC"
       },
       "type": "n8n-nodes-base.microsoftSql",
       "typeVersion": 1.1,
@@ -123,7 +123,7 @@
     },
     {
       "parameters": {
-        "jsCode": "/*\n * Pasa la salida de SQL Server a los nombres de columna de Postgres.\n *\n * Las fechas se formatean SIEMPRE con getters UTC. El flujo viejo mezclaba\n * `toISOString()` para la fecha con `toLocaleTimeString()` para la hora, que usa\n * la zona del servidor: cerca de medianoche las dos mitades se contradecían.\n */\nconst fecha = (v) => (v ? new Date(v).toISOString().slice(0, 10) : null);\nconst texto = (v) => {\n  const t = String(v ?? '').trim();\n  return t === '' || t.toLowerCase() === 'null' ? null : t;\n};\n\nreturn $input.all().map(({ json: r }) => ({\n  json: {\n    id: Number(r.Id),\n    id_usuario: Number.isFinite(Number(r.IdUsuario)) ? Number(r.IdUsuario) : null,\n    fecha_creacion: fecha(r.FechaCreacion),\n    fecha_programado: fecha(r.FechaProgramado),\n    estado: texto(r.Estado),\n    repartidor: texto(r.Repartidor),\n    tienda: texto(r.Tienda),\n    destino: texto(r.Destino),\n    poligono: texto(r.Poligono),\n    visitas: Number.isFinite(Number(r.Visitas)) ? Number(r.Visitas) : null,\n    valor_producto: texto(r.ValorProducto) !== null && Number.isFinite(Number(r.ValorProducto))\n      ? Number(r.ValorProducto)\n      : null,\n  },\n})).filter((i) => Number.isFinite(i.json.id) && i.json.id > 0);"
+        "jsCode": "/*\n * Pasa la salida de SQL Server a los nombres de columna de Postgres.\n *\n * Las fechas se formatean SIEMPRE con getters UTC. El flujo viejo mezclaba\n * `toISOString()` para la fecha con `toLocaleTimeString()` para la hora, que usa\n * la zona del servidor: cerca de medianoche las dos mitades se contradecían.\n */\nconst fecha = (v) => (v ? new Date(v).toISOString().slice(0, 10) : null);\nconst texto = (v) => {\n  const t = String(v ?? '').trim();\n  return t === '' || t.toLowerCase() === 'null' ? null : t;\n};\n\nreturn $input.all().map(({ json: r }) => ({\n  json: {\n    id: Number(r.Id), id_flex: r.IdFlex == null ? null : String(r.IdFlex).trim() || null, referencia_externa: r.ReferenciaExterna == null ? null : String(r.ReferenciaExterna).trim() || null,\n    id_usuario: Number.isFinite(Number(r.IdUsuario)) ? Number(r.IdUsuario) : null,\n    fecha_creacion: fecha(r.FechaCreacion),\n    fecha_programado: fecha(r.FechaProgramado),\n    estado: texto(r.Estado),\n    repartidor: texto(r.Repartidor),\n    tienda: texto(r.Tienda),\n    destino: texto(r.Destino),\n    poligono: texto(r.Poligono),\n    visitas: Number.isFinite(Number(r.Visitas)) ? Number(r.Visitas) : null,\n    valor_producto: texto(r.ValorProducto) !== null && Number.isFinite(Number(r.ValorProducto))\n      ? Number(r.ValorProducto)\n      : null,\n  },\n})).filter((i) => Number.isFinite(i.json.id) && i.json.id > 0);"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -160,7 +160,9 @@
             "poligono": "={{ $json.poligono }}",
             "visitas": "={{ $json.visitas }}",
             "id_usuario": "={{ $json.id_usuario }}",
-            "valor_producto": "={{ $json.valor_producto }}"
+            "valor_producto": "={{ $json.valor_producto }}",
+            "id_flex": "={{ $json.id_flex }}",
+            "referencia_externa": "={{ $json.referencia_externa }}"
           },
           "matchingColumns": [
             "id"
@@ -210,7 +212,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "-- Estado actual de los casos que ya están en la base.\nSELECT\n        V.Id,\n        (SELECT MIN(CAST(H.Fecha AS DATE)) FROM HistorialViaje H WITH (NOLOCK)\n          WHERE H.IdViaje = V.Id) AS FechaCreacion,\n        CAST(V.FechaProgramado AS DATE) AS FechaProgramado,\n        E.NombreCompleto AS Estado,\n        (SELECT TOP 1 H.Repartidor FROM HistorialViaje H WITH (NOLOCK)\n          WHERE H.IdViaje = V.Id AND H.Repartidor IS NOT NULL\n          ORDER BY H.Fecha DESC) AS Repartidor,\n        U.Alias AS Tienda,\n        V.Direccion AS Destino,\n        P.Nombre AS Poligono,\n        V.Visitas\n    FROM Viaje V WITH (NOLOCK)\n    JOIN Usuario U          WITH (NOLOCK) ON V.IdUsuario  = U.Id\n    LEFT JOIN EstadoViaje E WITH (NOLOCK) ON V.IdEstado   = E.Id\n    LEFT JOIN Poligono P    WITH (NOLOCK) ON V.IdPoligono = P.Id\n    WHERE V.Id IN ({{ $json.ids_concat }})\n    ORDER BY V.Id ASC"
+        "query": "-- Estado actual de los casos que ya están en la base.\nSELECT\n        V.Id, CONVERT(varchar(20), V.IdFlex) AS IdFlex, V.ReferenciaExterna AS ReferenciaExterna,\n        (SELECT MIN(CAST(H.Fecha AS DATE)) FROM HistorialViaje H WITH (NOLOCK)\n          WHERE H.IdViaje = V.Id) AS FechaCreacion,\n        CAST(V.FechaProgramado AS DATE) AS FechaProgramado,\n        E.NombreCompleto AS Estado,\n        (SELECT TOP 1 H.Repartidor FROM HistorialViaje H WITH (NOLOCK)\n          WHERE H.IdViaje = V.Id AND H.Repartidor IS NOT NULL\n          ORDER BY H.Fecha DESC) AS Repartidor,\n        U.Alias AS Tienda,\n        V.Direccion AS Destino,\n        P.Nombre AS Poligono,\n        V.Visitas\n    FROM Viaje V WITH (NOLOCK)\n    JOIN Usuario U          WITH (NOLOCK) ON V.IdUsuario  = U.Id\n    LEFT JOIN EstadoViaje E WITH (NOLOCK) ON V.IdEstado   = E.Id\n    LEFT JOIN Poligono P    WITH (NOLOCK) ON V.IdPoligono = P.Id\n    WHERE V.Id IN ({{ $json.ids_concat }})\n    ORDER BY V.Id ASC"
       },
       "type": "n8n-nodes-base.microsoftSql",
       "typeVersion": 1.1,
@@ -229,7 +231,7 @@
     },
     {
       "parameters": {
-        "jsCode": "/*\n * Pasa la salida de SQL Server a los nombres de columna de Postgres.\n *\n * Las fechas se formatean SIEMPRE con getters UTC. El flujo viejo mezclaba\n * `toISOString()` para la fecha con `toLocaleTimeString()` para la hora, que usa\n * la zona del servidor: cerca de medianoche las dos mitades se contradecían.\n */\nconst fecha = (v) => (v ? new Date(v).toISOString().slice(0, 10) : null);\nconst texto = (v) => {\n  const t = String(v ?? '').trim();\n  return t === '' || t.toLowerCase() === 'null' ? null : t;\n};\n\nreturn $input.all().map(({ json: r }) => ({\n  json: {\n    id: Number(r.Id),\n    fecha_creacion: fecha(r.FechaCreacion),\n    fecha_programado: fecha(r.FechaProgramado),\n    estado: texto(r.Estado),\n    repartidor: texto(r.Repartidor),\n    tienda: texto(r.Tienda),\n    destino: texto(r.Destino),\n    poligono: texto(r.Poligono),\n    visitas: Number.isFinite(Number(r.Visitas)) ? Number(r.Visitas) : null,\n  },\n})).filter((i) => Number.isFinite(i.json.id) && i.json.id > 0);"
+        "jsCode": "/*\n * Pasa la salida de SQL Server a los nombres de columna de Postgres.\n *\n * Las fechas se formatean SIEMPRE con getters UTC. El flujo viejo mezclaba\n * `toISOString()` para la fecha con `toLocaleTimeString()` para la hora, que usa\n * la zona del servidor: cerca de medianoche las dos mitades se contradecían.\n */\nconst fecha = (v) => (v ? new Date(v).toISOString().slice(0, 10) : null);\nconst texto = (v) => {\n  const t = String(v ?? '').trim();\n  return t === '' || t.toLowerCase() === 'null' ? null : t;\n};\n\nreturn $input.all().map(({ json: r }) => ({\n  json: {\n    id: Number(r.Id), id_flex: r.IdFlex == null ? null : String(r.IdFlex).trim() || null, referencia_externa: r.ReferenciaExterna == null ? null : String(r.ReferenciaExterna).trim() || null,\n    fecha_creacion: fecha(r.FechaCreacion),\n    fecha_programado: fecha(r.FechaProgramado),\n    estado: texto(r.Estado),\n    repartidor: texto(r.Repartidor),\n    tienda: texto(r.Tienda),\n    destino: texto(r.Destino),\n    poligono: texto(r.Poligono),\n    visitas: Number.isFinite(Number(r.Visitas)) ? Number(r.Visitas) : null,\n  },\n})).filter((i) => Number.isFinite(i.json.id) && i.json.id > 0);"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -263,7 +265,9 @@
             "repartidor": "={{ $json.repartidor }}",
             "tienda": "={{ $json.tienda }}",
             "destino": "={{ $json.destino }}",
-            "poligono": "={{ $json.poligono }}"
+            "poligono": "={{ $json.poligono }}",
+            "id_flex": "={{ $json.id_flex }}",
+            "referencia_externa": "={{ $json.referencia_externa }}"
           },
           "matchingColumns": [
             "id"
@@ -312,7 +316,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "-- Datos actuales de los cancelados que ya están en la base.\n--\n-- Mismo origen que la carga diaria, pero acotado por id en vez de por\n-- fecha: acá no se decide quién entra a la tabla —eso ya pasó— sino que\n-- se refresca lo que hay. Por eso no van los filtros de «mismo día» ni\n-- «menos de 7 horas»: son criterios de selección, y volver a aplicarlos\n-- dejaría sin actualizar justo a los que cambiaron.\nSELECT\n    V.Id AS Id,\n    V.IdFlex AS Id_MELI,\n    U.Alias AS Tienda,\n    E.NombreCompleto AS Estado_RBP,\n    D.EstadoMeli AS Estado_MELI,\n    HV24.Fecha AS Fecha_Colectado,\n    HV22.Fecha AS Fecha_Cancelado\nFROM Viaje V WITH (NOLOCK)\nINNER JOIN Usuario U      WITH (NOLOCK) ON V.IdUsuario = U.Id\nINNER JOIN DetalleViaje D WITH (NOLOCK) ON V.IdDetalle = D.Id\nINNER JOIN EstadoViaje E  WITH (NOLOCK) ON V.IdEstado  = E.Id\nINNER JOIN (\n    SELECT IdViaje, MIN(DATEADD(HOUR, -3, Fecha)) AS Fecha\n    FROM HistorialViaje WITH (NOLOCK) WHERE IdEstado = 24 GROUP BY IdViaje\n) HV24 ON HV24.IdViaje = V.Id\nINNER JOIN (\n    SELECT IdViaje, MIN(DATEADD(HOUR, -3, Fecha)) AS Fecha\n    FROM HistorialViaje WITH (NOLOCK) WHERE IdEstado = 22 GROUP BY IdViaje\n) HV22 ON HV22.IdViaje = V.Id\nWHERE V.Id IN ({{ $json.ids_concat }})\nORDER BY V.Id ASC;",
+        "query": "-- Datos actuales de los cancelados que ya están en la base.\n--\n-- Mismo origen que la carga diaria, pero acotado por id en vez de por\n-- fecha: acá no se decide quién entra a la tabla —eso ya pasó— sino que\n-- se refresca lo que hay. Por eso no van los filtros de «mismo día» ni\n-- «menos de 7 horas»: son criterios de selección, y volver a aplicarlos\n-- dejaría sin actualizar justo a los que cambiaron.\nSELECT\n    V.Id AS Id,\n    CONVERT(varchar(20), V.IdFlex) AS Id_MELI, V.ReferenciaExterna AS ReferenciaExterna,\n    U.Alias AS Tienda,\n    E.NombreCompleto AS Estado_RBP,\n    D.EstadoMeli AS Estado_MELI,\n    HV24.Fecha AS Fecha_Colectado,\n    HV22.Fecha AS Fecha_Cancelado\nFROM Viaje V WITH (NOLOCK)\nINNER JOIN Usuario U      WITH (NOLOCK) ON V.IdUsuario = U.Id\nINNER JOIN DetalleViaje D WITH (NOLOCK) ON V.IdDetalle = D.Id\nINNER JOIN EstadoViaje E  WITH (NOLOCK) ON V.IdEstado  = E.Id\nINNER JOIN (\n    SELECT IdViaje, MIN(DATEADD(HOUR, -3, Fecha)) AS Fecha\n    FROM HistorialViaje WITH (NOLOCK) WHERE IdEstado = 24 GROUP BY IdViaje\n) HV24 ON HV24.IdViaje = V.Id\nINNER JOIN (\n    SELECT IdViaje, MIN(DATEADD(HOUR, -3, Fecha)) AS Fecha\n    FROM HistorialViaje WITH (NOLOCK) WHERE IdEstado = 22 GROUP BY IdViaje\n) HV22 ON HV22.IdViaje = V.Id\nWHERE V.Id IN ({{ $json.ids_concat }})\nORDER BY V.Id ASC;",
         "options": {}
       },
       "type": "n8n-nodes-base.microsoftSql",
@@ -332,7 +336,7 @@
     },
     {
       "parameters": {
-        "jsCode": "/*\n * Cancelados a columnas de la base.\n *\n * Las dos fechas ya vienen con las 3 horas restadas por la consulta, así que son\n * hora local de México. Se formatean con getters UTC para conservar exactamente\n * ese reloj de pared: la columna en Postgres es `timestamp` sin zona, y aplicar\n * una segunda conversión las correría de nuevo.\n */\nconst marca = (v) => (v ? new Date(v).toISOString().slice(0, 19).replace('T', ' ') : null);\nconst texto = (v) => {\n  const t = String(v ?? '').trim();\n  return t === '' || t.toLowerCase() === 'null' ? null : t;\n};\n\nreturn $input.all().map(({ json: r }) => ({\n  json: {\n    id: Number(r.Id),\n    id_meli: texto(r.Id_MELI),\n    tienda: texto(r.Tienda),\n    estado_rbp: texto(r.Estado_RBP),\n    estado_meli: texto(r.Estado_MELI),\n    fecha_colectado: marca(r.Fecha_Colectado),\n    fecha_cancelado: marca(r.Fecha_Cancelado),\n  },\n})).filter((i) => Number.isFinite(i.json.id) && i.json.id > 0);"
+        "jsCode": "/*\n * Cancelados a columnas de la base.\n *\n * Las dos fechas ya vienen con las 3 horas restadas por la consulta, así que son\n * hora local de México. Se formatean con getters UTC para conservar exactamente\n * ese reloj de pared: la columna en Postgres es `timestamp` sin zona, y aplicar\n * una segunda conversión las correría de nuevo.\n */\nconst marca = (v) => (v ? new Date(v).toISOString().slice(0, 19).replace('T', ' ') : null);\nconst texto = (v) => {\n  const t = String(v ?? '').trim();\n  return t === '' || t.toLowerCase() === 'null' ? null : t;\n};\n\nreturn $input.all().map(({ json: r }) => ({\n  json: {\n    id: Number(r.Id), referencia_externa: r.ReferenciaExterna == null ? null : String(r.ReferenciaExterna).trim() || null,\n    id_meli: texto(r.Id_MELI),\n    tienda: texto(r.Tienda),\n    estado_rbp: texto(r.Estado_RBP),\n    estado_meli: texto(r.Estado_MELI),\n    fecha_colectado: marca(r.Fecha_Colectado),\n    fecha_cancelado: marca(r.Fecha_Cancelado),\n  },\n})).filter((i) => Number.isFinite(i.json.id) && i.json.id > 0);"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -365,7 +369,8 @@
             "estado_rbp": "={{ $json.estado_rbp }}",
             "estado_meli": "={{ $json.estado_meli }}",
             "fecha_colectado": "={{ $json.fecha_colectado }}",
-            "fecha_cancelado": "={{ $json.fecha_cancelado }}"
+            "fecha_cancelado": "={{ $json.fecha_cancelado }}",
+            "referencia_externa": "={{ $json.referencia_externa }}"
           },
           "matchingColumns": [
             "id"

@@ -23,9 +23,9 @@ export default async function Seguimiento({
   }>;
 }) {
   const parametros = await searchParams;
-  const vistaInicial = parametros.vista === "lista" || parametros.vista === "tablero" || parametros.vista === "resumen"
+  const vistaInicial = parametros.vista === "lista" || parametros.vista === "resumen" || parametros.vista === "turnos"
     ? parametros.vista
-    : "turnos";
+    : "tablero";
   const agrupacion: PeriodoSeguimiento = parametros.periodo === "todos" && vistaInicial === "resumen"
     ? "todos"
     : parametros.periodo === "mes" ? "mes" : "semana";
@@ -47,10 +47,11 @@ export default async function Seguimiento({
       <PageHead
         eyebrow="Reportes del equipo"
         titulo="Seguimiento"
-        dek="Continuá un caso, agregá tu novedad y dejá el próximo paso para el siguiente turno. Los pases conservan la antigüedad y el historial."
+        dek="Tus casos, sin perderlos al cambiar de turno. Hasta dos responsables por caso."
       />
 
       <div className={estilos.stack}>
+        {reportes.some((r) => r.revision === undefined) ? <Callout tono="warning" titulo="Falta habilitar los dos responsables y los comentarios">Ejecutá <code>web/supabase/migracion-55-seguimiento-dos-responsables.sql</code> antes de usar las nuevas acciones. La migración conserva los casos y sus tomas existentes.</Callout> : null}
         {sinTabla ? (
           <Callout tono="critical" titulo="Falta crear la tabla">
             La base todavía no tiene <code>seguimiento</code>. Está el script listo en{" "}

@@ -76,8 +76,9 @@ test("la consulta de seguimiento reutiliza el último TrackingID enviado por la 
       { role: "assistant", content: "Hola, ¿en qué puedo ayudarte con el paquete con TrackingID 31670108?" },
     ],
   };
-  assert.equal(preparar(base).paqueteId, 31670108);
-  assert.equal(preparar({ ...base, texto: "31670109" }).paqueteId, 31670109);
+  assert.equal(preparar(base).paqueteId, "31670108");
+  assert.equal(preparar({ ...base, texto: "31670109" }).paqueteId, "31670109");
+  assert.equal(preparar({ ...base, texto: "Envío 9007199254740993" }).paqueteId, "9007199254740993");
   assert.equal(preparar({ ...base, historial: [{ role: "assistant", content: "TrackingID 31670999" }] }).paqueteId, null);
 });
 
@@ -139,7 +140,7 @@ test("la evidencia solo se comparte con ID exacto, seller coincidente y host per
     texto: "31670108",
     historial: [{ role: "user", content: "Necesito la evidencia de entrega" }],
   });
-  assert.equal(ctx.paqueteId, 31670108);
+  assert.equal(ctx.paqueteId, "31670108");
   assert.equal(ctx.solicitaEvidencia, true);
   const preparar = new Function("$input", "$", prepararCodigo) as (input: unknown, lookup: () => { itemMatching: () => { json: unknown } }) => { json: Record<string, unknown> }[];
   const lookup = () => ({ itemMatching: () => ({ json: ctx }) });
@@ -147,6 +148,18 @@ test("la evidencia solo se comparte con ID exacto, seller coincidente y host per
   const permitido = preparar(entrada("https://files.rapiboy.com/evidencia/31670108.jpg"), lookup)[0].json;
   assert.equal(permitido.evidenciaUrl, "https://files.rapiboy.com/evidencia/31670108.jpg");
   assert.equal(permitido.evidenciaNoDisponible, false);
+  const referencia = "9007199254740993";
+  const fila = { IdPaquete: 31670108, IdFlex: "48669881276", ReferenciaExterna: referencia, EvidenciaUrl: permitido.evidenciaUrl };
+  for (const solicitud of [fila.IdFlex, referencia]) {
+    const extraer = () => ({ itemMatching: () => ({ json: { ...ctx, paqueteId: solicitud } }) });
+    const datos = (filas: unknown[]) => ({ first: () => ({ json: { PaquetesJson: JSON.stringify(filas) } }) });
+    const unico = preparar(datos([fila]), extraer)[0].json;
+    assert.equal(unico.paqueteId, "31670108");
+    assert.equal(unico.evidenciaUrl, permitido.evidenciaUrl);
+    const duplicado = preparar(datos([fila, { ...fila, IdPaquete: 31670109 }]), extraer)[0].json;
+    assert.equal(duplicado.paqueteNoEncontrado, true);
+    assert.equal(duplicado.evidenciaUrl, null);
+  }
   const noPermitido = preparar(entrada("https://evil.example/evidencia.jpg"), lookup)[0].json;
   assert.equal(noPermitido.evidenciaUrl, null);
   assert.equal(noPermitido.evidenciaNoDisponible, true);
@@ -156,7 +169,7 @@ test("la evidencia solo se comparte con ID exacto, seller coincidente y host per
   assert.equal(credencialesEnUrl.evidenciaUrl, null);
   assert.doesNotMatch(prepararCodigo, /\bnew URL\b/);
   assert.match(query, /V\.IdUsuario = \{\{ \$json\.sellerId \}\}/);
-  assert.match(query, /V\.Id = '\s*\+ \$json\.paqueteId/);
+  assert.match(query, /V\.Id = TRY_CONVERT\(int, @Identificador\) OR V\.IdFlex = @IdNumerico OR V\.ReferenciaExterna = @Identificador/);
   assert.match(query, /FROM dbo\.HistorialViaje H[\s\S]*ORDER BY H\.Id DESC/);
   assert.match(query, /AS FechaEntrega/);
   assert.match(query, /HE\.NombreCompleto[\s\S]*= 'entregado'/);
@@ -235,7 +248,7 @@ test("el bot solo consulta paquetes para un teléfono asociado y un seller activ
   assert.match(resolver, /cardinality\(coincidencias\), 0\) = 1/);
   assert.match(ciclos, /seller_id = coalesce\(seller_manual_id, seller_id\)/);
   assert.match(consulta, /WHERE V\.IdUsuario = \{\{ \$json\.sellerId \}\}/);
-  assert.match(consulta, /V\.Id = '\s*\+ \$json\.paqueteId/);
+  assert.match(consulta, /V\.IdFlex = @IdNumerico OR V\.ReferenciaExterna = @Identificador/);
 });
 
 test("Loop Over Items envía el item de iteración a Reclamar y descifrar evento", () => {

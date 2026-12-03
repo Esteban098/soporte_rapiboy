@@ -1,5 +1,7 @@
 import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
+import type { ReferenciasViaje } from "./identificadores-viaje";
+import { referenciasDeViajes } from "./referencias-viaje-datos";
 import {
   BUCKET_EVIDENCIAS,
   TABLA_DRIVERS_ACTIVOS,
@@ -26,7 +28,7 @@ export type TipoProblemaEvidencia =
   | "PAQUETE_NO_DISTINGUIBLE" | "SOLO_PAQUETE" | "SIN_CONTEXTO_DE_ENTREGA"
   | "OTRO" | "NINGUNO";
 
-export type EvidenciaEntrada = {
+export type EvidenciaEntrada = ReferenciasViaje & {
   claveOrigen: string;
   idViaje: number;
   historialEventoId: number;
@@ -91,7 +93,7 @@ type ResultadoVision = {
   tokensSalida: number | null;
 };
 
-export type EvidenciaPanel = {
+export type EvidenciaPanel = ReferenciasViaje & {
   id: string;
   idViaje: number;
   idMotoboy: number | null;
@@ -155,6 +157,8 @@ export function validarEntrada(valor: unknown): EvidenciaEntrada {
   }
   return {
     claveOrigen, idViaje, historialEventoId, idMotoboy,
+    idFlex: typeof x.idFlex === "string" && /^\d{1,19}$/.test(x.idFlex) ? x.idFlex : null,
+    referenciaExterna: typeof x.referenciaExterna === "string" ? x.referenciaExterna.trim().slice(0, 200) || null : null,
     driverEvento: String(x.driverEvento ?? "").trim().slice(0, 200) || null,
     evidenciaEn: new Date(evidenciaEn).toISOString(), fotoUrl,
     domicilioDestino: typeof x.domicilioDestino === "string" ? x.domicilioDestino.trim().slice(0, 500) || null : null,
@@ -367,6 +371,7 @@ export async function cargarPanelEvidencias(): Promise<{
   ]);
   const nombres = new Map(drivers.map((d) => [Number(d.id_motoboy), d.nombre?.trim() || `Driver #${d.id_motoboy}`]));
   const filasConFoto = [...pendientes, ...revisadas, ...recientes];
+  const referenciasViaje = await referenciasDeViajes(filasConFoto.map((fila) => fila.id_viaje));
   // Solo completa la dirección visible; jamás usa estado, visita o GPS actuales
   // para recalcular una evidencia histórica. Consultas acotadas, no una por ID.
   const sinDomicilio = [...new Set(filasConFoto.filter((p) => !p.domicilio_destino?.trim()).map((p) => Number(p.id_viaje)))];
@@ -381,6 +386,7 @@ export async function cargarPanelEvidencias(): Promise<{
   const urls = await firmarArchivos(BUCKET_EVIDENCIAS, filasConFoto.flatMap((p) => p.foto_ruta ? [p.foto_ruta] : []), 900);
   const aPanel = (p: RevisionFila): EvidenciaPanel => ({
     id: p.id, idViaje: Number(p.id_viaje), idMotoboy: p.id_motoboy == null ? null : Number(p.id_motoboy),
+    ...referenciasViaje.get(String(p.id_viaje)),
     driver: p.driver_evento || (p.id_motoboy ? nombres.get(Number(p.id_motoboy)) : null) || "Driver sin resolver",
     evidenciaEn: p.evidencia_en, tipoProblema: p.tipo_problema_modelo, motivo: p.motivo_modelo || "Sin detalle",
     confianza: p.confianza_modelo == null ? null : Number(p.confianza_modelo), observacion: p.modo_observacion,

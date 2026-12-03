@@ -1,7 +1,6 @@
 :host {
   all: initial;
 }
-
 .rb-shell,
 .rb-shell * {
   box-sizing: border-box;

@@ -26,8 +26,8 @@ cambiar personas o la lista de rotación.
 
 ## Trabajo diario
 
-La vista inicial de Seguimiento es Turnos. Mantiene disponibles Resumen,
-Lista y Tablero. Todos los abiertos permanecen visibles y los cerrados
+La vista inicial de Seguimiento es Tablero. Turnos sigue como vista opcional,
+junto con Resumen y Lista. Todos los abiertos permanecen visibles y los cerrados
 respetan el período seleccionado, como antes.
 
 - **Continuar**: toma el caso con el usuario de sesión. No se puede quitar un

@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { referenciasDeViajes } from "./referencias-viaje-datos";
 import { leerFilas, type Vista } from "./csv";
 import {
   TABLA_CANCELADOS_HISTORICO,
@@ -128,6 +129,11 @@ export type ColaSeguimiento = {
   sinTabla: boolean;
 };
 
+async function completarReferenciasSeguimiento(reportes: Seguimiento[]): Promise<Seguimiento[]> {
+  const referencias = await referenciasDeViajes(reportes.map((reporte) => reporte.casoId));
+  return reportes.map((reporte) => ({ ...reporte, ...referencias.get(reporte.casoId) }));
+}
+
 export const cargarSeguimientos = cache(async (): Promise<ColaSeguimiento> => {
   // Los reportes solo están disponibles en Supabase.
   if (modoDatos() !== "supabase") return { reportes: [], sinTabla: false };
@@ -138,7 +144,7 @@ export const cargarSeguimientos = cache(async (): Promise<ColaSeguimiento> => {
       { order: "created_at.desc", limit: "500" },
       "seguimiento",
     );
-    return { reportes: filas.map(parsearSeguimiento), sinTabla: false };
+    return { reportes: await completarReferenciasSeguimiento(filas.map(parsearSeguimiento)), sinTabla: false };
   } catch (error) {
     if (error instanceof TablaFaltante) return { reportes: [], sinTabla: true };
     throw error;
@@ -166,10 +172,14 @@ export async function cargarSeguimientosPeriodo(
     if (agrupacion === "todos") {
       // El resumen histórico no muestra ni firma adjuntos: evita transferir
       // sus rutas, pero conserva los campos necesarios para filtros y gráficas.
+      const base = "id,created_at,caso_id,driver,seller,comentario_original,comentario_actualizado_por,comentario_actualizado_en,estado,abierto_en,creado_por,tomado_por,tomado_en,atendido_por,atendido_en";
       const filas = await consultarTodo<FilaSeguimiento>(TABLA_SEGUIMIENTO, {
-        select: "id,created_at,caso_id,driver,seller,comentario_original,comentario_actualizado_por,comentario_actualizado_en,estado,abierto_en,creado_por,tomado_por,tomado_en,atendido_por,atendido_en",
-      }, "created_at.desc");
-      return { reportes: filas.map(parsearSeguimiento), sinTabla: false, clave };
+        select: `${base},tomado_por_2,tomado_en_2,revision,ultimo_comentario,ultimo_comentario_por,ultimo_comentario_en`,
+      }, "created_at.desc").catch((error) => {
+        if (!/42703/.test(String(error))) throw error;
+        return consultarTodo<FilaSeguimiento>(TABLA_SEGUIMIENTO, { select: base }, "created_at.desc");
+      });
+      return { reportes: await completarReferenciasSeguimiento(filas.map(parsearSeguimiento)), sinTabla: false, clave };
     }
 
     const inicio = new Date(`${agrupacion === "mes" ? `${clave}-01` : clave}T00:00:00Z`);
@@ -205,7 +215,7 @@ export async function cargarSeguimientosPeriodo(
     const reportes = [...unicos.values()].sort(
       (a, b) => (b.creado?.getTime() ?? 0) - (a.creado?.getTime() ?? 0),
     );
-    return { reportes, sinTabla: false, clave };
+    return { reportes: await completarReferenciasSeguimiento(reportes), sinTabla: false, clave };
   } catch (error) {
     if (error instanceof TablaFaltante) return { reportes: [], sinTabla: true, clave };
     throw error;

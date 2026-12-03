@@ -16,6 +16,7 @@ export type Cancelado = {
   id: number;
   /** Id del envío en Meli. Es texto: no es un número nuestro. */
   idMeli: string;
+  referenciaExterna?: string | null;
   tienda: string;
   /** Estado en nuestro sistema y en el de Meli, sin unificar. */
   estadoRbp: string;
@@ -45,6 +46,7 @@ export type Cancelado = {
 const ALIAS: Record<string, string[]> = {
   id: ["id"],
   idMeli: ["id_meli", "id meli"],
+  referenciaExterna: ["referencia_externa"],
   tienda: ["tienda"],
   estadoRbp: ["estado_rbp", "estado rbp"],
   estadoMeli: ["estado_meli", "estado meli"],
@@ -96,6 +98,7 @@ export function parsearCancelado(fila: string[], mapa: MapaCancelados): Cancelad
   return {
     id,
     idMeli: celda(fila, mapa.idMeli),
+    referenciaExterna: celda(fila, mapa.referenciaExterna) || null,
     tienda: celda(fila, mapa.tienda),
     estadoRbp: celda(fila, mapa.estadoRbp),
     estadoMeli,

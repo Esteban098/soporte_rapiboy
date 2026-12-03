@@ -4,8 +4,12 @@ import {
   agruparPorResponsableSeguimiento,
   colorDePersona,
   etapaDe,
+  esMiSeguimiento,
+  responsablesSeguimiento,
   inicialesDePersona,
   minutosAbierto,
+  necesitaAtencionSeguimiento,
+  domicilioDesdeRapiboyData,
   moverPeriodo,
   parsearSeguimiento,
   periodoActual,
@@ -104,6 +108,17 @@ assert.equal(etapaDe(tomado), "tomado");
 assert.equal(inicialesDePersona(tomado.tomadoPor), "EL");
 assert.equal(minutosAbierto(tomado, Date.parse("2026-09-07T08:00:00.000Z")), 120);
 
+// El mismo caso aparece en las dos bandejas personales y cuenta una sola vez.
+const entreDos = parsearSeguimiento(fila({ tomado_por: "a@example.test", tomado_en: "2026-09-07T07:00:00Z",
+  tomado_por_2: "b@example.test", tomado_en_2: "2026-09-07T08:00:00Z" }));
+assert.deepEqual(responsablesSeguimiento(entreDos), ["a@example.test", "b@example.test"]);
+assert.equal(esMiSeguimiento(entreDos, "a@example.test"), true);
+assert.equal(esMiSeguimiento(entreDos, "b@example.test"), true);
+assert.equal(esMiSeguimiento(entreDos, "c@example.test"), false);
+assert.equal(resumirSeguimientos([entreDos]).tomados, 1);
+assert.equal(agruparPorResponsableSeguimiento([entreDos]).flatMap((g) => g.reportes).length, 1);
+assert.equal(esMiSeguimiento({ ...entreDos, estado: "cerrado" }, "b@example.test"), true);
+
 // Cerrado manda sobre tomado, y el cerrado no tiene antigüedad abierta.
 const cerrado = parsearSeguimiento(
   fila({
@@ -124,6 +139,24 @@ const cuatroDias = Date.parse("2026-09-11T06:00:00.000Z");
 assert.equal(seguimientoVencido(tomado, cuatroDias), true);
 assert.equal(seguimientoVencido({ ...tomado, tomadoPor: null }, cuatroDias), false);
 assert.equal(seguimientoVencido(cerrado, cuatroDias), false);
+
+const toma = new Date("2026-11-16T12:00:00Z");
+const fichaDomicilio = { encontrado: true, id: "123", viaje: { id_modalidad: 5, id_localidad: 9, direccion: " San Antonio 141 ", ciudad: "Tultepec", codigo_postal: "54966" } };
+assert.equal(domicilioDesdeRapiboyData(fichaDomicilio, "123"), "San Antonio 141, Tultepec, 54966");
+assert.equal(domicilioDesdeRapiboyData(fichaDomicilio, "456"), null);
+assert.equal(domicilioDesdeRapiboyData({ ...fichaDomicilio, viaje: { ...fichaDomicilio.viaje, id_localidad: 1 } }, "123"), null);
+assert.equal(domicilioDesdeRapiboyData({ encontrado: false }, "123"), null);
+assert.equal(domicilioDesdeRapiboyData({ ...fichaDomicilio, viaje: { ...fichaDomicilio.viaje, direccion: null } }, "123"), null);
+const tomadoParaAtencion = { ...tomado, tomadoEn: toma };
+const limiteAtencion = toma.getTime() + 48 * 60 * 60 * 1000;
+assert.equal(necesitaAtencionSeguimiento(tomadoParaAtencion, limiteAtencion), false);
+assert.equal(necesitaAtencionSeguimiento(tomadoParaAtencion, limiteAtencion + 1), true);
+assert.equal(necesitaAtencionSeguimiento({ ...tomadoParaAtencion, estado: "cerrado" }, limiteAtencion + 1), false);
+assert.equal(necesitaAtencionSeguimiento({ ...tomadoParaAtencion, tomadoPor: null }, limiteAtencion + 1), false);
+assert.equal(necesitaAtencionSeguimiento({ ...tomadoParaAtencion, tomadoEn: null }, limiteAtencion + 1), false);
+assert.equal(necesitaAtencionSeguimiento({ ...tomadoParaAtencion, tomadoEn: new Date("inválida") }, limiteAtencion + 1), false);
+assert.equal(necesitaAtencionSeguimiento({ ...tomadoParaAtencion, tomadoEn: new Date(limiteAtencion), tomadoPor2: "otro@example.test", tomadoEn2: toma }, limiteAtencion + 1), true);
+assert.equal(necesitaAtencionSeguimiento({ ...tomadoParaAtencion, tomadoEn: new Date(limiteAtencion) }, limiteAtencion + 1), false, "el alta antigua no equivale a una toma antigua");
 
 assert.deepEqual(resumirSeguimientos([legado, tomado, cerrado]), {
   total: 3,

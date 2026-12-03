@@ -2,10 +2,11 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { colorEstado } from "@/lib/estados";
-import { enlaceViaje } from "@/lib/enlaces";
 import { CeldaTexto } from "./CeldaTexto";
 import { NombreTienda } from "./ColorTiendas";
 import { CobroSiniestrado } from "./CobroSiniestrado";
+import { IdPaquete } from "./IdPaquete";
+import { AvisoSiniestrado } from "./AvisoSiniestrado";
 import type { OrigenCobro } from "@/lib/siniestrados";
 import {
   guardarPreferencia,
@@ -21,6 +22,7 @@ import { numero, porcentaje, decimal, duracionHoras } from "@/lib/formato";
 import { AsignarSoporteSeller } from "./AsignarSoporteSeller";
 import { EditarUbicacionSeller } from "./EditarUbicacionSeller";
 import { EditarUbicacionDriver } from "./EditarUbicacionDriver";
+import { EnlaceUbicacionDirectorio } from "./EnlaceUbicacionDirectorio";
 import { ChipCaso, TextoEstado } from "./Card";
 import estilos from "./ui.module.css";
 import tabla from "./tabla.module.css";
@@ -42,13 +44,15 @@ export type TipoColumna =
   | "estado"
   | "caso"
   | "cobrado"
+  | "avisadoSiniestro"
   | "aviso"
   | "dias"
   /** Un comercio, pintado con el color de quien lo tiene asignado. */
   | "tienda"
   | "soporte"
   | "ubicacion"
-  | "ubicacionDriver";
+  | "ubicacionDriver"
+  | "ubicacionSistema";
 
 export type Columna = {
   clave: string;
@@ -80,6 +84,7 @@ export function Tabla({
   soloEdicion = false,
   cobros,
   compacta = false,
+  columnasIniciales,
 }: {
   /** Identifica la tabla para recordar qué columnas ocultó cada persona. */
   id: string;
@@ -109,6 +114,8 @@ export function Tabla({
   cobros?: OrigenCobro;
   /** Variante densa para directorios: conserva controles y legibilidad. */
   compacta?: boolean;
+  /** Columnas visibles al abrir por primera vez; el menú conserva todas. */
+  columnasIniciales?: readonly string[];
 }) {
   const [orden, setOrden] = useState<Orden>(ordenInicial ?? null);
   const [edicion, setEdicion] = useState<Edicion | null>(null);
@@ -122,7 +129,14 @@ export function Tabla({
     () => leerPreferencia(id, "columnas"),
     sinPreferencias,
   );
-  const ocultas = useMemo(() => new Set(parsearColumnasOcultas(ocultasCrudas)), [ocultasCrudas]);
+  const ocultas = useMemo(() => {
+    if (ocultasCrudas) {
+      return new Set(parsearColumnasOcultas(ocultasCrudas).filter((clave) => clave !== "__todas__"));
+    }
+    if (!columnasIniciales) return new Set<string>();
+    const visibles = new Set(columnasIniciales);
+    return new Set(columnas.filter((columna) => !visibles.has(columna.clave)).map((columna) => columna.clave));
+  }, [columnas, columnasIniciales, ocultasCrudas]);
 
   const {
     seleccion,
@@ -201,7 +215,7 @@ export function Tabla({
   }
 
   function cambiarOcultas(proximo: Set<string>) {
-    guardarPreferencia(id, "columnas", [...proximo]);
+    guardarPreferencia(id, "columnas", proximo.size === 0 && columnasIniciales ? ["__todas__"] : [...proximo]);
   }
 
   function alternarColumna(clave: string) {
@@ -495,6 +509,10 @@ function Celda({
     return <td className={clase}><EditarUbicacionDriver id={Number(fila.id)} ubicacion={String(fila.ubicacionManual ?? "")} latitud={fila.latitudManual == null ? null : Number(fila.latitudManual)} longitud={fila.longitudManual == null ? null : Number(fila.longitudManual)} /></td>;
   }
 
+  if (columna.tipo === "ubicacionSistema") {
+    return <td className={clase}>{valor ? <EnlaceUbicacionDirectorio tipo={fila.entidadMapa === "driver" ? "driver" : "seller"} id={Number(fila.id)} origen="sistema" texto={String(valor)} /> : "—"}</td>;
+  }
+
   if (valor == null || valor === "") {
     return (
       <td className={clase}>
@@ -512,18 +530,23 @@ function Celda({
           ) : valor === true ? "Sí" : valor === false ? "No" : "—"}
         </td>
       );
+    case "avisadoSiniestro":
+      return (
+        <td>
+          {cobros && typeof valor === "boolean" ? (
+            <AvisoSiniestrado
+              id={Number(fila.id)}
+              avisado={valor}
+              cobrado={fila.cobrado === true}
+              origen={cobros}
+            />
+          ) : valor === true ? "Sí" : valor === false ? "No" : "—"}
+        </td>
+      );
     case "viaje":
       return (
         <td className={clase}>
-          <a
-            className={tabla.enlaceViaje}
-            href={enlaceViaje(String(valor))}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={`Abrir el viaje ${valor} en el operador`}
-          >
-            {String(valor)}
-          </a>
+          <IdPaquete id={String(valor)} idFlex={String(fila.idFlex ?? "")} referenciaExterna={String(fila.referenciaExterna ?? "")} />
         </td>
       );
     case "estado": {

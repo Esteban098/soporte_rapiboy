@@ -491,3 +491,21 @@ tr:hover .editar {
   border-color: var(--rule);
   background: var(--surface-2);
 }
+.idsPaquete {
+  display: inline-grid;
+  gap: 1px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.idsPaquete > strong {
+  font-size: 0.85em;
+  letter-spacing: normal;
+}
+
+.idsPaquete > strong:not([data-id-numerico]) {
+  max-inline-size: 22ch;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

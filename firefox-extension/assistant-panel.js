@@ -241,5 +241,7 @@
     }
   }, true);
 
+  document.addEventListener("rapiboy:open-assistant", () => setOpen(true));
+
   refresh();
 })();
