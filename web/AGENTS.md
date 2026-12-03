@@ -177,6 +177,18 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `comentario_actualizado_en`: se escriben únicamente cuando cambia el texto,
   no al tomar, soltar, cerrar o editar solo responsables. La tarjeta usa esos
   campos para hacer visible que otra persona agregó información.
+- La pantalla móvil **Bodega** (`/bodega`) consulta hoy en México y tiene un
+  rol exclusivo `bodeguero`, bloqueado en el resto de rutas y acciones. Instalar
+  migración 55; ver `docs/bodega-sla.md`. El flujo 22 consulta SLA, coordenadas
+  y domicilio de destino sin descargar fotos, con los bloqueos existentes del
+  Tracker. No agregar agendas ni polling: solo consulta al abrir/recargar o
+  al pulsar Actualizar todo. El detalle por driver incluye las copias de análisis
+  vigentes mediante URLs firmadas, sin volver a analizar ni crear copias.
+  Mostrar domicilio, no números de parada como etiqueta, y ordenar por nombre,
+  SLA, pendientes, paquetes o salida. Conservar retiro al cambiar estado y limpiarlo al cambiar
+  reserva/jornada; una visita acredita salida pero no informa su hora.
+  Ejecutar `test:bodega`, la prueba SQL y la revisión móvil documentadas.
+
 - El **live tracker** vive en sus tablas operativas —`tracker_drivers`,
   `tracker_paquetes`, `tracker_sincronizaciones`, `tracker_demoras`— y no toca ninguna de las
   anteriores. Es la foto de la jornada en curso, no un histórico: la clave de

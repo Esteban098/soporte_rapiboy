@@ -46,9 +46,12 @@ export function LienzoMapa({
   fondoSobreMapa = false,
   debajo,
   onPoligono,
+  vistaInicial,
   children,
 }: {
   ventana: Ventana;
+  /** Encuadre inicial opcional para mapas de una única ubicación. */
+  vistaInicial?: Vista | null;
 
   /**
    * Cuando cambia, se rehace el encuadre.
@@ -100,7 +103,7 @@ export function LienzoMapa({
     poligono: { nombre: string; zona: string } | null;
   } | null>(null);
 
-  const [vista, setVista] = useState<Vista>(completa);
+  const [vista, setVista] = useState<Vista>(vistaInicial ?? completa);
 
   /*
    * El re-encuadre va como ajuste durante el render y no como efecto. Un

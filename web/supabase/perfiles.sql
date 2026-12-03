@@ -16,7 +16,7 @@
 
 do $$
 begin
-  create type public.rol_perfil as enum ('admin', 'operador', 'comercial');
+  create type public.rol_perfil as enum ('admin', 'operador', 'comercial', 'bodeguero');
 exception
   when duplicate_object then null;
 end
@@ -25,6 +25,7 @@ $$;
 -- En una base creada antes de que existiera el rol comercial, el tipo ya está
 -- y el bloque de arriba no lo toca. Esta línea es la que lo agrega ahí.
 alter type public.rol_perfil add value if not exists 'comercial';
+alter type public.rol_perfil add value if not exists 'bodeguero';
 
 create table if not exists public.perfiles (
   id             uuid primary key default gen_random_uuid(),

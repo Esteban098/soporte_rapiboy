@@ -138,7 +138,7 @@ async function destinatariosOperativos(): Promise<string[]> {
   ]);
   const comerciales = new Set(
     perfiles
-      .filter((perfil) => perfil.rol === "comercial")
+      .filter((perfil) => perfil.rol === "comercial" || perfil.rol === "bodeguero")
       .map((perfil) => perfil.email.trim().toLowerCase()),
   );
   const conRolOperativo = perfiles

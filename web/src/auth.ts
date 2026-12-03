@@ -97,7 +97,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     error: "/acceso",
   },
   callbacks: {
-    signIn({ account, profile }) {
+    async signIn({ account, profile, user }) {
       // El proveedor de credenciales ya decidió en `authorize`; volver a
       // preguntar acá lo rechazaría, porque no trae `profile`.
       if (account?.provider !== "google") return true;
@@ -105,6 +105,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // Google marca si el correo está verificado; sin eso, cualquiera podría
       // crear una cuenta con un alias del dominio.
       if (profile?.email_verified === false) return false;
+      // Un perfil restringido conserva su rol también al entrar con Google;
+      // pertenecer al dominio permitido no debe convertirlo en operador.
+      if (profile?.email) {
+        const { buscarPerfil } = await import("@/lib/perfiles");
+        const existente = await buscarPerfil(profile.email);
+        if (existente) {
+          if (!existente.activo) return false;
+          user.rol = existente.rol;
+          return true;
+        }
+      }
       return puedeEntrar(profile?.email);
     },
     jwt({ token, user }) {

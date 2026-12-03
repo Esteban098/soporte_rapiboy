@@ -539,7 +539,7 @@ test("la extensión usa un Bearer personal revocable, no una clave compartida", 
   assert.match(token, /createHash\("sha256"\)/);
   assert.match(token, /revocado_en: "is\.null"/);
   assert.match(token, /vence_en: "gt\."/);
-  assert.match(token, /perfil\.rol === "comercial"/);
+  assert.match(token, /perfil\.rol !== "admin" && perfil\.rol !== "operador"/);
   assert.equal(token.includes("OPENAI_API_KEY"), false);
 
   assert.match(ruta, /operadorDesdeTokenExtension\(pedido\)/);

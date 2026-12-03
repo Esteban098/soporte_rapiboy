@@ -193,6 +193,7 @@ export function PanelPerfiles({
               >
                 <option value="operador">Operador</option>
                 <option value="comercial">Comercial · Tiendas, Colectas y Sellers</option>
+                <option value="bodeguero">Bodeguero · solo SLA de Bodega</option>
                 <option value="admin">Administrador</option>
               </select>
             </label>

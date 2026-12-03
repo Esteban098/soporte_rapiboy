@@ -1,0 +1,853 @@
+{
+  "id": "PV2A1QWqe4tS1U8D",
+  "name": "22 · Bodega · SLA y posiciones en vivo",
+  "nodes": [
+    {
+      "id": "70106fd7-3640-4695-88d6-4957b7d1923e",
+      "name": "Botón Actualizar posiciones",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        880,
+        3440
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bodega-posiciones",
+        "responseMode": "lastNode",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "webhookId": "353af91e-e8f8-407c-9d59-b91d7b3d4d42",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ypmHBlCnS1FPU6Uc",
+          "name": "token"
+        }
+      }
+    },
+    {
+      "id": "358bfeef-fe75-46a0-9777-2a9ed02cf108",
+      "name": "Día de operación",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        3328
+      ],
+      "parameters": {
+        "jsCode": "/*\n * La posición se obtiene de Motoboy en el momento de la consulta, pero el día\n * selecciona qué reservas aportan repartidores. Antes de las 15:00 se usa la\n * última jornada operativa para seguir actualizando pendientes: normalmente\n * ayer, pero los lunes se salta el domingo y se toma el sábado. Desde las\n * 15:00 se usan las rutas de hoy.\n */\n\nconst cuerpo = $json?.body ?? $json ?? {};\nconst esWebhook = Boolean($json && typeof $json === 'object' && Object.prototype.hasOwnProperty.call($json, 'body'));\n\nif (esWebhook) {\n  const fechaValida = typeof cuerpo.dia === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(cuerpo.dia);\n  const instante = typeof cuerpo.momento === 'string' ? Date.parse(cuerpo.momento) : NaN;\n  const solicitudReciente = Number.isFinite(instante) && Math.abs(Date.now() - instante) <= 10 * 60 * 1000;\n  const contratoValido = cuerpo.origen === 'tablero'\n    && cuerpo.alcance === 'trackerPosiciones'\n    && cuerpo.zona === 'America/Mexico_City';\n\n  if (!fechaValida || !solicitudReciente || !contratoValido) {\n    throw new Error('Solicitud rechazada: cuerpo, fecha, alcance o momento no validos.');\n  }\n\n  const fecha = new Date(cuerpo.dia + 'T00:00:00Z');\n  if (Number.isNaN(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== cuerpo.dia) {\n    throw new Error('Solicitud rechazada: dia de operacion inexistente.');\n  }\n}\nconst pedido = typeof cuerpo.dia === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(cuerpo.dia)\n  ? cuerpo.dia\n  : null;\nconst ahora = new Date();\nconst hoy = new Intl.DateTimeFormat('en-CA', {\n  timeZone: 'America/Mexico_City',\n  year: 'numeric', month: '2-digit', day: '2-digit',\n}).format(ahora);\nconst hora = Number(new Intl.DateTimeFormat('en-US', {\n  timeZone: 'America/Mexico_City', hour: '2-digit', hourCycle: 'h23',\n}).formatToParts(ahora).find((p) => p.type === 'hour')?.value);\nconst [anio, mes, fecha] = hoy.split('-').map(Number);\nconst fechaLocal = new Date(Date.UTC(anio, mes - 1, fecha));\nconst diaSemana = fechaLocal.getUTCDay();\nfechaLocal.setUTCDate(fechaLocal.getUTCDate() - (diaSemana === 1 ? 2 : 1));\nconst anterior = fechaLocal.toISOString().slice(0, 10);\nconst dia = pedido ?? (hora < 15 ? anterior : hoy);\n\nreturn [{ json: { dia, origen: pedido ? 'tablero' : 'horario' } }];\n"
+      }
+    },
+    {
+      "id": "fd5ce40a-5346-4061-b66f-7df6242f4bcb",
+      "name": "Abrir sincronización",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1312,
+        3328
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Toma el lock del tipo y devuelve el sync_id de esta corrida.\n-- Falla si ya hay otra del mismo tipo en curso, y ahí el flujo se corta\n-- antes de tocar una sola fila. El lock es por tipo: repartidores y\n-- paquetes pueden correr en paralelo.\n--\n-- Devuelve también el día, para que el nodo que sigue lo tenga en su\n-- propia entrada y no tenga que ir a buscarlo con `$('...')`.\n--\n-- Como TEXTO y no como date: con `::date`, el driver lo entrega como Date\n-- de JS y n8n lo serializa '2026-09-09T00:00:00.000Z'. Ese texto entraba\n-- tal cual en `DECLARE @Dia DATE = '...'` y el filtro dejaba de encontrar\n-- nada. El día viaja como 'YYYY-MM-DD' de punta a punta.\nselect public.tracker_abrir_sync('drivers', '{{ $json.dia }}'::date) as sync_id,\n       to_char('{{ $json.dia }}'::date, 'YYYY-MM-DD') as dia;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "5kdZU6kp1TbDgXy8",
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "id": "f28b4708-29ce-4c4f-b2a5-c9e6cc6fd12d",
+      "name": "Repartidores del día",
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        1520,
+        3328
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Última ubicación conocida: GPS o evento histórico del driver.\n-- Las fechas crudas están en Argentina; el nodo Corregir zona de posición\n-- conserva la conversión existente después de esta consulta.\nSET NOCOUNT ON;\nDECLARE @Dia date = '{{ $json.dia }}';\nDECLARE @Hasta date = DATEADD(day, 1, @Dia);\nDECLARE @ZonaOrigen varchar(60) = 'UTC';\nDECLARE @AhoraOrigen datetime2 = CONVERT(datetime2,\n  (SYSUTCDATETIME() AT TIME ZONE 'UTC') AT TIME ZONE 'Argentina Standard Time');\nDECLARE @InicioOrigen datetime2 = CONVERT(datetime2,\n  (CONVERT(datetime2,@Dia) AT TIME ZONE 'Central Standard Time (Mexico)')\n  AT TIME ZONE 'Argentina Standard Time');\nDECLARE @FinOrigen datetime2 = DATEADD(day,1,@InicioOrigen);\n\nSELECT R.Id AS IdReserva,R.IdMotoboy,R.IdLocalidad,R.IdModalidad,R.FechaDesde,R.FechaHasta,\n ROW_NUMBER() OVER(PARTITION BY R.IdMotoboy ORDER BY R.FechaDesde DESC,R.Id DESC) AS rn\nINTO #ReservasDia\nFROM dbo.ReservaxMotoboy R WITH(NOLOCK)\nWHERE R.Fecha>=@Dia AND R.Fecha<@Hasta AND R.Cancelada=0 AND R.IdLocalidad=9;\nCREATE UNIQUE CLUSTERED INDEX IX_ReservasDia ON #ReservasDia(IdReserva);\n\nSELECT M.Id AS IdMotoboy,M.Nombre,M.Apellido,M.Latitud,M.Longitud,\n M.UltimaActualizacion,M.UltimaInfo,D.IdReserva,D.IdLocalidad,D.IdModalidad,D.FechaDesde,D.FechaHasta\nINTO #DriversDia FROM #ReservasDia D\nINNER JOIN dbo.Motoboy M WITH(NOLOCK) ON M.Id=D.IdMotoboy WHERE D.rn=1;\nCREATE UNIQUE CLUSTERED INDEX IX_DriversDia ON #DriversDia(IdMotoboy);\n\n-- Acotar por las reservas de la jornada antes de entrar al historial.\nSELECT V.Id INTO #ViajesDia FROM #ReservasDia R\nINNER JOIN dbo.Viaje V WITH(NOLOCK) ON V.IdReserva=R.IdReserva;\nCREATE UNIQUE CLUSTERED INDEX IX_ViajesDia ON #ViajesDia(Id);\n\nSELECT RH.IdMotoboy,H.Id,H.Fecha,H.Latitud,H.Longitud,\n ROW_NUMBER() OVER(PARTITION BY RH.IdMotoboy ORDER BY H.Fecha DESC,H.Id DESC) AS rn\nINTO #EventosGPS\nFROM #ViajesDia V\nINNER LOOP JOIN dbo.HistorialViaje H WITH(NOLOCK,INDEX(IX_HistorialViaje_IdViaje)) ON H.IdViaje=V.Id\nINNER JOIN dbo.ReservaxMotoboy RH WITH(NOLOCK) ON RH.Id=H.IdReserva\nINNER JOIN #DriversDia M ON M.IdMotoboy=RH.IdMotoboy\nWHERE H.Fecha>=@InicioOrigen AND H.Fecha<@FinOrigen AND H.Fecha<=@AhoraOrigen\n AND H.Latitud BETWEEN -90 AND 90 AND H.Longitud BETWEEN -180 AND 180\n AND (H.Latitud<>0 OR H.Longitud<>0)\n -- Los eventos pueden copiar el GPS viejo: no rejuvenecer ese mismo punto.\n AND (M.Latitud IS NULL OR M.Longitud IS NULL\n      OR ABS(H.Latitud-M.Latitud)>0.00001 OR ABS(H.Longitud-M.Longitud)>0.00001);\nCREATE INDEX IX_EventosGPS ON #EventosGPS(IdMotoboy,rn);\n\nSELECT '{{ $json.sync_id }}' AS SyncId,@Dia AS Dia,\n M.IdMotoboy,M.Nombre,M.Apellido,\n COALESCE(P.Latitud,CASE WHEN M.Latitud BETWEEN -90 AND 90 AND M.Longitud BETWEEN -180 AND 180 AND (M.Latitud<>0 OR M.Longitud<>0) THEN M.Latitud END) AS Latitud,\n COALESCE(P.Longitud,CASE WHEN M.Latitud BETWEEN -90 AND 90 AND M.Longitud BETWEEN -180 AND 180 AND (M.Latitud<>0 OR M.Longitud<>0) THEN M.Longitud END) AS Longitud,\n CAST(P.Fecha AS datetime2(0)) AT TIME ZONE @ZonaOrigen AS UltimaActualizacion,\n P.Fecha AS UltimaActualizacionCruda,P.Origen AS OrigenPosicion,\n M.UltimaInfo,M.IdReserva,M.IdLocalidad,M.IdModalidad,M.FechaDesde,M.FechaHasta\nFROM #DriversDia M\nOUTER APPLY (\n SELECT TOP 1 C.Latitud,C.Longitud,C.Fecha,C.Origen FROM (\n  SELECT M.Latitud,M.Longitud,CAST(M.UltimaActualizacion AS datetime2) AS Fecha,'gps' AS Origen,0 AS Prioridad\n  WHERE M.Latitud BETWEEN -90 AND 90 AND M.Longitud BETWEEN -180 AND 180\n    AND (M.Latitud<>0 OR M.Longitud<>0) AND M.UltimaActualizacion<=@AhoraOrigen\n  UNION ALL\n  SELECT E.Latitud,E.Longitud,E.Fecha,'evento',1 FROM #EventosGPS E WHERE E.IdMotoboy=M.IdMotoboy AND E.rn=1\n ) C ORDER BY C.Fecha DESC,C.Prioridad\n) P\nORDER BY M.IdMotoboy;\n"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "microsoftSql": {
+          "id": "F5EJUfXcquXz7Rf3",
+          "name": "Microsoft SQL credencial Esteban RPBY"
+        }
+      }
+    },
+    {
+      "id": "511b3110-ec4c-4436-923a-72ee85cc6ecb",
+      "name": "Corregir zona de posición",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1856,
+        3232
+      ],
+      "parameters": {
+        "jsCode": "/*\n * Motoboy.UltimaActualizacion llega sin zona desde SQL Server. La evidencia\n * operativa mostró un desfase uniforme de tres horas: el reloj de origen es\n * Argentina (UTC-3), mientras que la consulta lo había interpretado como UTC.\n *\n * Las coordenadas no cambian; se corrige solamente el instante asociado al\n * reporte para que la antigüedad del punto se calcule contra la hora real.\n */\nconst DESFASE_ARGENTINA_MS = 3 * 60 * 60 * 1000;\n\nreturn $input.all().map((item) => {\n  const fecha = new Date(item.json.UltimaActualizacion);\n  if (Number.isNaN(fecha.getTime())) return item;\n\n  return {\n    ...item,\n    json: {\n      ...item.json,\n      UltimaActualizacion: new Date(fecha.getTime() + DESFASE_ARGENTINA_MS).toISOString(),\n    },\n  };\n});\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "33c75c62-ced3-47cb-812c-2b09229e9674",
+      "name": "Motivo de la falla",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1968,
+        3520
+      ],
+      "parameters": {
+        "jsCode": "/*\n * El motivo de la falla, recortado y sin comillas, más el sync_id a mano.\n *\n * Esta rama es la última línea de defensa: es la que evita que una corrida\n * muerta deje su fila en `running` reteniendo el lock. Por eso no puede\n * reventar ella misma, y por eso el sync_id se resuelve acá adentro, con\n * try/catch, en vez de en la expresión del nodo que sigue.\n *\n * La diferencia importa: si `Abrir sincronización` no llegó a ejecutarse -el\n * flujo murió antes, o alguien corrió un nodo suelto desde el editor-, una\n * expresión `$('Abrir sincronización')` tira ExpressionError y se lleva puesta\n * a la propia rama de error. Un Code node puede atajarlo; una expresión no.\n *\n * Sin sync_id se sigue igual, con la cadena vacía: la consulta la convierte en\n * NULL y `tracker_fallar_sync` no encuentra ninguna fila que marcar. No hay\n * nada que cerrar, que es exactamente el caso.\n */\nlet sync = '';\ntry {\n  sync = $('Abrir sincronización').first().json.sync_id ?? '';\n} catch {\n  sync = '';\n}\n\n/*\n * El mensaje se limpia por dos razones. Una es que se interpola en una consulta\n * y una comilla suelta la partiría al medio. La otra es que el error de un\n * driver de base puede traer la fila que estaba procesando, y de ahí a dejar un\n * domicilio guardado en la tabla de ejecuciones hay un paso. La función de\n * Postgres vuelve a recortar a 500: son dos redes para lo mismo, a propósito.\n */\nconst bruto = $json?.error?.message ?? $json?.error ?? 'El flujo se cortó sin detalle.';\n\nconst motivo = String(bruto)\n  .replace(/['\"\\\\]/g, ' ')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .slice(0, 200) || 'El flujo se cortó sin detalle.';\n\nreturn [{ json: { sync_id: String(sync), motivo } }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c708cd95-e769-4a40-927a-7b844d1e408b",
+      "name": "A columnas · repartidores",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        3232
+      ],
+      "parameters": {
+        "jsCode": "/*\n * Repartidores a columnas de Postgres.\n *\n * `primera_deteccion`, `ultima_deteccion` y `sincronizado_en` no se mapean: las\n * escribe un trigger de la base. Es lo que hace que `primera_deteccion`\n * sobreviva al upsert en vez de quedar pisada en cada corrida y terminar\n * siempre igual a la última.\n */\n/*\n * sync_id y día vienen pegados a cada fila que devolvió SQL Server, así que\n * en el camino normal no se cruza el grafo. El `$('...')` es solo el\n * respaldo para la corrida sin filas -ahí no hay fila de donde sacarlos- y\n * va dentro de un try/catch: si la cadena de items se cortó, n8n tira\n * «el nodo no se ejecutó», y eso no puede matar al flujo entero.\n */\nconst primera = $input.all()[0]?.json ?? {};\nlet sync = primera.SyncId ?? null;\nlet dia = primera.Dia ? String(primera.Dia).slice(0, 10) : null;\n\nif (!sync || !dia) {\n  try {\n    sync = sync ?? $('Abrir sincronización').first().json.sync_id;\n    dia = dia ?? String($('Abrir sincronización').first().json.dia).slice(0, 10);\n  } catch {\n    // Sin respaldo tampoco: se sigue con lo que haya. El cierre no va a\n    // encontrar filas con este sync_id y no va a desactivar nada, que es\n    // el comportamiento correcto cuando no se pudo leer nada.\n  }\n}\n\nconst texto = (v) => {\n  const t = String(v ?? '').trim();\n  return t === '' || t.toLowerCase() === 'null' ? null : t;\n};\nconst entero = (v) =>\n  v === null || v === undefined || v === '' || !Number.isFinite(Number(v))\n    ? null\n    : Math.trunc(Number(v));\nconst marca = (v) => {\n  if (!v) return null;\n  const d = new Date(v);\n  return Number.isNaN(d.getTime()) ? null : d.toISOString();\n};\n\n/*\n * La misma regla que `coordenadaValida` en web/src/lib/tracker.ts.\n *\n * El (0, 0) se descarta aparte del rango: es un par válido como número y no lo\n * es como posición. Es lo que reporta un equipo que todavía no consiguió\n * señal, y cae en el Atlántico. Sin este corte, todos los repartidores sin GPS\n * aparecerían amontonados frente a la costa de África.\n */\nconst coordenada = (lat, lon) => {\n  if (lat === null || lat === undefined || lon === null || lon === undefined || lat === '' || lon === '') return null;\n  const a = Number(lat);\n  const b = Number(lon);\n  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;\n  if (a < -90 || a > 90 || b < -180 || b > 180) return null;\n  if (a === 0 && b === 0) return null;\n  return { lat: a, lon: b };\n};\n\nconst filas = $input\n  .all()\n  .map((i) => i.json)\n  .filter((r) => Number.isFinite(Number(r.IdMotoboy)) && Number(r.IdMotoboy) > 0);\n\nlet omitidos = 0;\n\nconst salida = filas.map((r) => {\n  const punto = coordenada(r.Latitud, r.Longitud);\n  if (!punto) omitidos += 1;\n\n  return {\n    json: {\n      hay: true,\n      id_motoboy: Number(r.IdMotoboy),\n      nombre: texto(r.Nombre),\n      apellido: texto(r.Apellido),\n\n      /*\n       * Un repartidor sin coordenadas válidas se guarda igual, sin posición.\n       * Está operando y tiene que aparecer en el panel: «salió y no está\n       * transmitiendo» es un dato que la operación mira. Lo que no se hace es\n       * dibujarlo en un lugar que no es.\n       */\n      latitud: punto?.lat ?? null,\n      longitud: punto?.lon ?? null,\n      fecha_ultima_posicion: punto ? marca(r.UltimaActualizacion) : null,\n\n      ultima_info: texto(r.UltimaInfo),\n      id_reserva: entero(r.IdReserva),\n      id_localidad: entero(r.IdLocalidad),\n      id_modalidad: entero(r.IdModalidad),\n      reserva_desde: marca(r.FechaDesde),\n      reserva_hasta: marca(r.FechaHasta),\n\n      fecha_operacion: dia,\n\n      // Todo lo que esta corrida ve está activo. Los que dejó de ver los apaga\n      // `tracker_cerrar_drivers`, y solo si la corrida terminó bien.\n      activo: true,\n      sync_id: sync,\n    },\n  };\n});\n\nfor (const item of salida) {\n  item.json.leidos = filas.length;\n  item.json.omitidos = omitidos;\n}\n\n/*\n * Sin repartidores, un item testigo.\n *\n * Un nodo sin items de entrada no se ejecuta, así que devolver el arreglo\n * vacío dejaría la sincronización abierta en `running` hasta que venza sola y\n * bloqueando el botón mientras tanto. El testigo mantiene la cadena viva hasta\n * el cierre, que con `leidos = 0` no desactiva nada.\n */\n// El testigo lleva sync_id y fecha porque el nodo que cierra los lee de su\n// entrada directa, no de otro nodo.\nreturn salida.length > 0\n  ? salida\n  : [{ json: { hay: false, leidos: 0, omitidos: 0, sync_id: sync, fecha_operacion: dia } }];\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "cf6f53ef-0b67-4eb3-9c3f-87df6476d389",
+      "name": "¿Hubo repartidores?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1968,
+        3232
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5bb0fc09-b1bc-50b4-acd4-cdf95878047b",
+              "leftValue": "={{ $json.hay }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "758e34de-9dd8-4146-b9d6-87280456918d",
+      "name": "Guardar repartidores",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2176,
+        3120
+      ],
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "list",
+          "value": "tracker_drivers"
+        },
+        "operation": "upsert",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id_motoboy": "={{ $json.id_motoboy }}",
+            "nombre": "={{ $json.nombre }}",
+            "apellido": "={{ $json.apellido }}",
+            "latitud": "={{ $json.latitud }}",
+            "longitud": "={{ $json.longitud }}",
+            "fecha_ultima_posicion": "={{ $json.fecha_ultima_posicion }}",
+            "ultima_info": "={{ $json.ultima_info }}",
+            "id_reserva": "={{ $json.id_reserva }}",
+            "id_localidad": "={{ $json.id_localidad }}",
+            "id_modalidad": "={{ $json.id_modalidad }}",
+            "reserva_desde": "={{ $json.reserva_desde }}",
+            "reserva_hasta": "={{ $json.reserva_hasta }}",
+            "fecha_operacion": "={{ $json.fecha_operacion }}",
+            "activo": "={{ $json.activo }}",
+            "sync_id": "={{ $json.sync_id }}"
+          },
+          "matchingColumns": [
+            "id_motoboy"
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "postgres": {
+          "id": "5kdZU6kp1TbDgXy8",
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "id": "38b0fc9d-2de5-4283-94fd-8f8ca2c209f5",
+      "name": "Cerrar sincronización",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2416,
+        3232
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Cierra la corrida: desactiva lo que no vio y la marca exitosa, en la\n-- misma transacción. La función cuenta sola las filas que quedaron con\n-- este sync_id, así que acá no hay que pasarle ningún total.\n--\n-- El upsert de Postgres devuelve las columnas DATE como objetos Date de JS.\n-- Se normaliza antes de interpolar: String(Date) produce texto como\n-- 'Thu Sep 10 2026 ...', que PostgreSQL no acepta como date.\nselect * from public.tracker_cerrar_drivers(\n  '{{ $json.sync_id }}'::uuid,\n  '{{ new Date($json.fecha_operacion).toISOString().slice(0, 10) }}'::date\n);",
+        "options": {}
+      },
+      "executeOnce": true,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "postgres": {
+          "id": "5kdZU6kp1TbDgXy8",
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "id": "dff5352b-f786-4147-b156-5f6e7413f177",
+      "name": "Marcar falla",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2176,
+        3520
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Deja la corrida como fallida sin tocar ni una fila de datos. Ante un error\n-- no se desactiva nada: la última información válida es mejor que una\n-- jornada a medio reconciliar.\n--\n-- El sync_id llega en el item, no por `$('Abrir sincronización')`. Si ese\n-- nodo no llegó a correr, la referencia tiraría ExpressionError y mataría a\n-- la propia rama de error. Con `nullif` la cadena vacía se vuelve NULL y la\n-- función no encuentra fila que marcar, que es justo lo que corresponde\n-- cuando nunca se abrió ninguna.\nselect * from public.tracker_fallar_sync(\n  nullif('{{ $json.sync_id }}', '')::uuid,\n  '{{ $json.motivo }}'\n);",
+        "options": {}
+      },
+      "executeOnce": true,
+      "credentials": {
+        "postgres": {
+          "id": "5kdZU6kp1TbDgXy8",
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "id": "4a3dcb86-8f40-4971-89fa-665d38a017a4",
+      "name": "Botón Actualizar paquetes",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        912,
+        4080
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bodega-paquetes",
+        "responseMode": "lastNode",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "webhookId": "22c72e33-b303-4d2c-953f-31666e336314",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ypmHBlCnS1FPU6Uc",
+          "name": "token"
+        }
+      }
+    },
+    {
+      "id": "c75bccf5-6038-4435-9037-1a9ddf568165",
+      "name": "Día de operación1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1136,
+        3968
+      ],
+      "parameters": {
+        "jsCode": "/*\n * Qué ruta se reconcilia según la hora de Ciudad de México.\n *\n * Antes de las 15:00 se actualiza la última jornada operativa para conservar\n * lo que todavía necesita atención. Normalmente es ayer; los lunes se salta\n * el domingo sin operación y se consulta el sábado. Desde las 15:00 se consulta\n * la ruta nueva. El tablero manda el día ya resuelto; este cálculo se usa en\n * las dos corridas automáticas, 07:15 y 15:00.\n */\n\nconst cuerpo = $json?.body ?? $json ?? {};\nconst esWebhook = Boolean($json && typeof $json === 'object' && Object.prototype.hasOwnProperty.call($json, 'body'));\n\nif (esWebhook) {\n  const fechaValida = typeof cuerpo.dia === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(cuerpo.dia);\n  const instante = typeof cuerpo.momento === 'string' ? Date.parse(cuerpo.momento) : NaN;\n  const solicitudReciente = Number.isFinite(instante) && Math.abs(Date.now() - instante) <= 10 * 60 * 1000;\n  const contratoValido = cuerpo.origen === 'tablero'\n    && cuerpo.alcance === 'trackerPaquetes'\n    && cuerpo.zona === 'America/Mexico_City';\n\n  if (!fechaValida || !solicitudReciente || !contratoValido) {\n    throw new Error('Solicitud rechazada: cuerpo, fecha, alcance o momento no validos.');\n  }\n\n  const fecha = new Date(cuerpo.dia + 'T00:00:00Z');\n  if (Number.isNaN(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== cuerpo.dia) {\n    throw new Error('Solicitud rechazada: dia de operacion inexistente.');\n  }\n}\nconst pedido = typeof cuerpo.dia === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(cuerpo.dia)\n  ? cuerpo.dia\n  : null;\nconst ahora = new Date();\nconst hoy = new Intl.DateTimeFormat('en-CA', {\n  timeZone: 'America/Mexico_City',\n  year: 'numeric', month: '2-digit', day: '2-digit',\n}).format(ahora);\nconst hora = Number(new Intl.DateTimeFormat('en-US', {\n  timeZone: 'America/Mexico_City', hour: '2-digit', hourCycle: 'h23',\n}).formatToParts(ahora).find((p) => p.type === 'hour')?.value);\nconst [anio, mes, fecha] = hoy.split('-').map(Number);\nconst fechaLocal = new Date(Date.UTC(anio, mes - 1, fecha));\nconst diaSemana = fechaLocal.getUTCDay();\nfechaLocal.setUTCDate(fechaLocal.getUTCDate() - (diaSemana === 1 ? 2 : 1));\nconst anterior = fechaLocal.toISOString().slice(0, 10);\nconst dia = pedido ?? (hora < 15 ? anterior : hoy);\n\nreturn [{ json: { dia, origen: pedido ? 'tablero' : 'horario' } }];\n"
+      }
+    },
+    {
+      "id": "76069740-30e1-41de-965f-443a6cbf9719",
+      "name": "Paquetes y detalle del sistema",
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        1552,
+        4096
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- SLA compacto: un JSON para toda la jornada, sin fotos, domicilios ni historial.\n-- IdEstado 12 fue verificado en EstadoViaje: Retirado en camino a destino.\n-- La migración 55 conserva el retiro observado al avanzar el estado.\nSET NOCOUNT ON;\nDECLARE @Dia date = '{{ $json.dia }}';\nDECLARE @Hasta date = DATEADD(day, 1, @Dia);\nSELECT '{{ $json.sync_id }}' AS SyncId, @Dia AS Dia, (\n SELECT V.Id AS IdViaje, V.IdReserva, V.IdRuta, R.IdMotoboy,\n V.IdMotoboyBalanceado, V.IdEstado, E.NombreCompleto AS NombreEstado,\n CONVERT(varchar(20), V.IdFlex) AS IdFlex,\n COALESCE(NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), V.ReferenciaExterna))), ''), CONVERT(varchar(50), V.Id)) AS TrackingId,\n V.IdUsuario, U.Alias AS Tienda, V.Orden, V.VisitadoMotoboy,\n V.LatitudDestino, V.LongitudDestino, V.Direccion AS Domicilio,\n -- La conexión existente interpreta estas fechas de origen como UTC.\n -- ISO explícito evita conversiones de zona y serialización por fila en n8n.\n CONVERT(varchar(33), V.FechaUltimaVisita, 126) + 'Z' AS FechaVisita,\n CONVERT(varchar(33), V.FechaProgramado, 126) + 'Z' AS FechaProgramado,\n CONVERT(varchar(33), V.FechaProgramadoHasta, 126) + 'Z' AS FechaProgramadoHasta,\n CONVERT(varchar(33), V.FechaCambioEstado, 126) + 'Z' AS FechaCambioEstado,\n CASE WHEN V.IdEstado = 12 THEN CONVERT(varchar(33), V.FechaCambioEstado, 126) + 'Z' END AS FechaRetirado\n FROM dbo.ReservaxMotoboy R WITH (NOLOCK)\n INNER LOOP JOIN dbo.Viaje V WITH (NOLOCK, INDEX(IX_IdReserva_IdModalidad_IdViajeOnDemand_IdLocalidad_Fecha)) ON V.IdReserva = R.Id\n INNER JOIN dbo.Usuario U WITH (NOLOCK) ON U.Id = V.IdUsuario\n LEFT JOIN dbo.EstadoViaje E WITH (NOLOCK) ON E.Id = V.IdEstado\n WHERE R.Fecha >= @Dia AND R.Fecha < @Hasta AND R.Cancelada = 0\n AND U.IdModalidad = 5 AND U.IdLocalidad = 9\n FOR JSON PATH, INCLUDE_NULL_VALUES\n) AS Filas;\n"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": false,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "microsoftSql": {
+          "id": "F5EJUfXcquXz7Rf3",
+          "name": "Microsoft SQL credencial Esteban RPBY"
+        }
+      }
+    },
+    {
+      "id": "ebbbe7c3-050f-45e7-a205-37ff86c134ac",
+      "name": "A columnas · detalle del sistema",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1776,
+        4096
+      ],
+      "parameters": {
+        "jsCode": "const primera = $input.all()[0]?.json ?? {};\nlet sync = primera.SyncId ?? null;\nlet dia = primera.Dia ? String(primera.Dia).slice(0,10) : null;\nif (!sync || !dia) { try { sync = sync ?? $('Abrir sincronización1').first().json.sync_id; dia = dia ?? String($('Abrir sincronización1').first().json.dia).slice(0,10); } catch {} }\nconst texto = (v) => v == null || String(v).trim()==='' ? null : String(v).trim();\nconst numero = (v) => v==null || v==='' || !Number.isFinite(Number(v)) ? null : Number(v);\nconst marca = (v) => v && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null;\nconst desenlace = (v) => ({entregado:'ENTREGADO',devuelto:'NO_ENTREGADO',devolucion:'NO_ENTREGADO','devolucion en centro de dropoff':'NO_ENTREGADO','pedido no entregado':'NO_ENTREGADO',siniestrado:'NO_ENTREGADO','en deposito':'NO_ENTREGADO','en deposito con direccion incorrecta':'NO_ENTREGADO','en centro de dropoff':'NO_ENTREGADO','reprogramado por comprador':'NO_ENTREGADO',cancelado:'CANCELADO','retirado en camino a destino':'EN_RUTA',retirado:'EN_RUTA',colectado:'EN_RUTA','para retirar':'EN_RUTA','por colectar':'EN_RUTA'}[String(v??'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim().toLowerCase()] ?? 'DESCONOCIDO');\nconst filas=JSON.parse(primera.Filas ?? '[]').filter(r=>Number.isSafeInteger(Number(r.IdViaje))&&Number(r.IdViaje)>0);\nreturn filas.length ? filas.map(r=>{\n const fechaVisita=marca(r.FechaVisita); const visitado=r.VisitadoMotoboy===true||r.VisitadoMotoboy===1||Boolean(fechaVisita);\n const lat=numero(r.LatitudDestino),lon=numero(r.LongitudDestino);\n const puntoValido=lat!==null&&lon!==null&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180&&(lat!==0||lon!==0);\n const d=desenlace(r.NombreEstado);\n const clasificacion=d==='CANCELADO'?'CANCELADO':d==='ENTREGADO'?'VISITADO_ENTREGADO':d==='NO_ENTREGADO'?(visitado?'VISITADO_NO_ENTREGADO':'SIN_CLASIFICAR'):d==='EN_RUTA'&&!visitado?'PENDIENTE_NO_VISITADO':'SIN_CLASIFICAR';\n return {json:{hay:true,id_viaje:Number(r.IdViaje),direccion:texto(r.Domicilio),latitud_destino:puntoValido?lat:null,longitud_destino:puntoValido?lon:null,tracking_id:texto(r.TrackingId)??String(r.IdViaje),id_flex:texto(r.IdFlex),id_usuario:numero(r.IdUsuario),tienda:texto(r.Tienda),id_motoboy:numero(r.IdMotoboy),id_motoboy_balanceado:numero(r.IdMotoboyBalanceado),id_reserva:numero(r.IdReserva),id_ruta:numero(r.IdRuta),id_estado:numero(r.IdEstado),nombre_estado:texto(r.NombreEstado),orden:numero(r.Orden),visitado,fecha_visita:fechaVisita,fecha_retirado:marca(r.FechaRetirado),clasificacion,fecha_ruta:dia,fecha_programado:marca(r.FechaProgramado),fecha_programado_hasta:marca(r.FechaProgramadoHasta),fecha_cambio_estado:marca(r.FechaCambioEstado),activo_en_ruta:true,sync_id:sync,leidos:filas.length,omitidos:0}};\n}) : [{json:{hay:false,leidos:0,omitidos:0,sync_id:sync,fecha_ruta:dia}}];"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "169d5bfe-77bd-4378-a17e-6163b47e4a26",
+      "name": "Motivo de la falla1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1984,
+        4176
+      ],
+      "parameters": {
+        "jsCode": "/*\n * El motivo de la falla, recortado y sin comillas, más el sync_id a mano.\n *\n * Esta rama es la última línea de defensa: es la que evita que una corrida\n * muerta deje su fila en `running` reteniendo el lock. Por eso no puede\n * reventar ella misma, y por eso el sync_id se resuelve acá adentro, con\n * try/catch, en vez de en la expresión del nodo que sigue.\n *\n * La diferencia importa: si `Abrir sincronización` no llegó a ejecutarse -el\n * flujo murió antes, o alguien corrió un nodo suelto desde el editor-, una\n * expresión `$('Abrir sincronización1')` tira ExpressionError y se lleva puesta\n * a la propia rama de error. Un Code node puede atajarlo; una expresión no.\n *\n * Sin sync_id se sigue igual, con la cadena vacía: la consulta la convierte en\n * NULL y `tracker_fallar_sync` no encuentra ninguna fila que marcar. No hay\n * nada que cerrar, que es exactamente el caso.\n */\nlet sync = '';\ntry {\n  sync = $('Abrir sincronización1').first().json.sync_id ?? '';\n} catch {\n  sync = '';\n}\n\n/*\n * El mensaje se limpia por dos razones. Una es que se interpola en una consulta\n * y una comilla suelta la partiría al medio. La otra es que el error de un\n * driver de base puede traer la fila que estaba procesando, y de ahí a dejar un\n * domicilio guardado en la tabla de ejecuciones hay un paso. La función de\n * Postgres vuelve a recortar a 500: son dos redes para lo mismo, a propósito.\n */\nconst bruto = $json?.error?.message ?? $json?.error ?? 'El flujo se cortó sin detalle.';\n\nconst motivo = String(bruto)\n  .replace(/['\"\\\\]/g, ' ')\n  .replace(/\\s+/g, ' ')\n  .trim()\n  .slice(0, 200) || 'El flujo se cortó sin detalle.';\n\nreturn [{ json: { sync_id: String(sync), motivo } }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "f15d0ed0-7170-477d-96fb-a9e212d3ef01",
+      "name": "¿Hubo paquetes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1984,
+        3872
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a480ed84-fa93-56cd-a057-8ec27242642e",
+              "leftValue": "={{ $json.hay }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "99e15658-47af-4f47-a2eb-d0489c9a06d0",
+      "name": "Guardar paquetes",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2192,
+        3776
+      ],
+      "parameters": {
+        "operation": "upsert",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "list",
+          "value": "tracker_paquetes"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id_viaje": "={{ $json.id_viaje }}",
+            "tracking_id": "={{ $json.tracking_id }}",
+            "id_flex": "={{ $json.id_flex }}",
+            "id_usuario": "={{ $json.id_usuario }}",
+            "tienda": "={{ $json.tienda }}",
+            "id_motoboy": "={{ $json.id_motoboy }}",
+            "id_motoboy_balanceado": "={{ $json.id_motoboy_balanceado }}",
+            "id_reserva": "={{ $json.id_reserva }}",
+            "id_ruta": "={{ $json.id_ruta }}",
+            "id_estado": "={{ $json.id_estado }}",
+            "nombre_estado": "={{ $json.nombre_estado }}",
+            "orden": "={{ $json.orden }}",
+            "visitado": "={{ $json.visitado }}",
+            "fecha_visita": "={{ $json.fecha_visita }}",
+            "fecha_retirado": "={{ $json.fecha_retirado }}",
+            "clasificacion": "={{ $json.clasificacion }}",
+            "fecha_ruta": "={{ $json.fecha_ruta }}",
+            "fecha_programado": "={{ $json.fecha_programado }}",
+            "fecha_programado_hasta": "={{ $json.fecha_programado_hasta }}",
+            "fecha_cambio_estado": "={{ $json.fecha_cambio_estado }}",
+            "activo_en_ruta": "={{ $json.activo_en_ruta }}",
+            "sync_id": "={{ $json.sync_id }}",
+            "latitud_destino": "={{ $json.latitud_destino }}",
+            "longitud_destino": "={{ $json.longitud_destino }}",
+            "direccion": "={{ $json.direccion }}"
+          },
+          "matchingColumns": [
+            "id_viaje"
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "postgres": {
+          "id": "5kdZU6kp1TbDgXy8",
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "id": "00ff0a2a-4bf6-46e4-aa1b-61967b098685",
+      "name": "Cerrar sincronización1",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2432,
+        3872
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Cierra la corrida: desactiva lo que no vio y la marca exitosa, en la\n-- misma transacción. La función cuenta sola las filas que quedaron con\n-- este sync_id, así que acá no hay que pasarle ningún total.\n--\n-- El upsert de Postgres devuelve las columnas DATE como objetos Date de JS.\n-- Se normaliza antes de interpolar: String(Date) produce texto como\n-- 'Thu Sep 10 2026 ...', que PostgreSQL no acepta como date.\nselect * from public.tracker_cerrar_paquetes(\n  '{{ $json.sync_id }}'::uuid,\n  '{{ new Date($json.fecha_ruta).toISOString().slice(0, 10) }}'::date\n);",
+        "options": {}
+      },
+      "executeOnce": true,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "postgres": {
+          "id": "5kdZU6kp1TbDgXy8",
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "id": "2a5fe59b-e39d-4118-bf3f-9a06de7aed96",
+      "name": "Abrir sincronización1",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1328,
+        3968
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Toma el lock del tipo y devuelve el sync_id de esta corrida.\n-- Falla si ya hay otra del mismo tipo en curso, y ahí el flujo se corta\n-- antes de tocar una sola fila. El lock es por tipo: repartidores y\n-- paquetes pueden correr en paralelo.\n--\n-- Devuelve también el día, para que el nodo que sigue lo tenga en su\n-- propia entrada y no tenga que ir a buscarlo con `$('...')`.\n--\n-- Como TEXTO y no como date: con `::date`, el driver lo entrega como Date\n-- de JS y n8n lo serializa '2026-09-09T00:00:00.000Z'. Ese texto entraba\n-- tal cual en `DECLARE @Dia DATE = '...'` y el filtro dejaba de encontrar\n-- nada. El día viaja como 'YYYY-MM-DD' de punta a punta.\nselect public.tracker_abrir_sync('paquetes', '{{ $json.dia }}'::date) as sync_id,\n       to_char('{{ $json.dia }}'::date, 'YYYY-MM-DD') as dia;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "5kdZU6kp1TbDgXy8",
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "id": "6652fe26-0ede-4296-9eff-daf2f34150b4",
+      "name": "Marcar falla1",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2192,
+        4176
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Deja la corrida como fallida sin tocar ni una fila de datos. Ante un error\n-- no se desactiva nada: la última información válida es mejor que una\n-- jornada a medio reconciliar.\n--\n-- El sync_id llega en el item, no por `$('Abrir sincronización')`. Si ese\n-- nodo no llegó a correr, la referencia tiraría ExpressionError y mataría a\n-- la propia rama de error. Con `nullif` la cadena vacía se vuelve NULL y la\n-- función no encuentra fila que marcar, que es justo lo que corresponde\n-- cuando nunca se abrió ninguna.\nselect * from public.tracker_fallar_sync(\n  nullif('{{ $json.sync_id }}', '')::uuid,\n  '{{ $json.motivo }}'\n);",
+        "options": {}
+      },
+      "executeOnce": true,
+      "credentials": {
+        "postgres": {
+          "id": "5kdZU6kp1TbDgXy8",
+          "name": "Postgres"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Botón Actualizar posiciones": {
+      "main": [
+        [
+          {
+            "node": "Día de operación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Día de operación": {
+      "main": [
+        [
+          {
+            "node": "Abrir sincronización",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Abrir sincronización": {
+      "main": [
+        [
+          {
+            "node": "Repartidores del día",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Repartidores del día": {
+      "main": [
+        [
+          {
+            "node": "Corregir zona de posición",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Motivo de la falla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Corregir zona de posición": {
+      "main": [
+        [
+          {
+            "node": "A columnas · repartidores",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Motivo de la falla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Motivo de la falla": {
+      "main": [
+        [
+          {
+            "node": "Marcar falla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A columnas · repartidores": {
+      "main": [
+        [
+          {
+            "node": "¿Hubo repartidores?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Motivo de la falla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hubo repartidores?": {
+      "main": [
+        [
+          {
+            "node": "Guardar repartidores",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cerrar sincronización",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Motivo de la falla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar repartidores": {
+      "main": [
+        [
+          {
+            "node": "Cerrar sincronización",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Motivo de la falla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cerrar sincronización": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Motivo de la falla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Botón Actualizar paquetes": {
+      "main": [
+        [
+          {
+            "node": "Día de operación1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Día de operación1": {
+      "main": [
+        [
+          {
+            "node": "Abrir sincronización1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paquetes y detalle del sistema": {
+      "main": [
+        [
+          {
+            "node": "A columnas · detalle del sistema",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Motivo de la falla1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A columnas · detalle del sistema": {
+      "main": [
+        [
+          {
+            "node": "¿Hubo paquetes?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Motivo de la falla1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Motivo de la falla1": {
+      "main": [
+        [
+          {
+            "node": "Marcar falla1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hubo paquetes?": {
+      "main": [
+        [
+          {
+            "node": "Guardar paquetes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cerrar sincronización1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Motivo de la falla1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar paquetes": {
+      "main": [
+        [
+          {
+            "node": "Cerrar sincronización1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Motivo de la falla1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cerrar sincronización1": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Motivo de la falla1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Abrir sincronización1": {
+      "main": [
+        [
+          {
+            "node": "Paquetes y detalle del sistema",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "America/Argentina/Buenos_Aires",
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none"
+  },
+  "nodeGroups": [
+    {
+      "id": "791951e8-1272-4611-a658-b10f3f804300",
+      "name": "Posiciones en vivo",
+      "nodeNames": [
+        "Día de operación",
+        "Abrir sincronización",
+        "Repartidores del día",
+        "Corregir zona de posición",
+        "A columnas · repartidores",
+        "¿Hubo repartidores?",
+        "Guardar repartidores",
+        "Cerrar sincronización",
+        "Motivo de la falla",
+        "Marcar falla"
+      ],
+      "description": "Lee la última ubicación de la jornada y actualiza posiciones con el bloqueo del Tracker."
+    },
+    {
+      "id": "60105fbb-a86c-4466-b3e5-09876f5be824",
+      "name": "SLA de la jornada",
+      "nodeNames": [
+        "Día de operación1",
+        "Abrir sincronización1",
+        "Paquetes y detalle del sistema",
+        "A columnas · detalle del sistema",
+        "¿Hubo paquetes?",
+        "Guardar paquetes",
+        "Cerrar sincronización1",
+        "Motivo de la falla1",
+        "Marcar falla1"
+      ],
+      "description": "Consulta estados, visitas y retiros; actualiza solo columnas de SLA y conserva el detalle."
+    }
+  ]
+}

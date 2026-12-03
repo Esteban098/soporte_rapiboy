@@ -75,6 +75,8 @@ export async function ejecutarSync(
   clave: ClaveFlujo,
   tipo: "drivers" | "paquetes",
   operador: Operador | null,
+  diaForzado?: string,
+  webhook?: { url: string; token: string },
 ): Promise<NextResponse> {
   /*
    * El proxy ya redirige a /acceso cualquier ruta sin sesión, así que en la
@@ -87,7 +89,7 @@ export async function ejecutarSync(
     return NextResponse.json({ ok: false, error: "Sin permiso." }, { status: 401 });
   }
 
-  const flujos = flujosDe(clave);
+  const flujos = webhook ? [webhook.url] : flujosDe(clave);
   if (flujos.length === 0) {
     return NextResponse.json(
       {
@@ -101,7 +103,7 @@ export async function ejecutarSync(
   }
 
   /* Ambos flujos necesitan los repartidores y paquetes de la ruta visible. */
-  const dia = diaDePaquetes();
+  const dia = diaForzado ?? diaDePaquetes();
   const cuerpo: CuerpoTracker = {
     origen: "tablero",
     momento: new Date().toISOString(),
@@ -118,7 +120,7 @@ export async function ejecutarSync(
   try {
     const respuesta = await fetch(url, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...(webhook ? { "X-Rapiboy-Token": webhook.token } : {}) },
       body: JSON.stringify(cuerpo),
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_FLUJO_MS),

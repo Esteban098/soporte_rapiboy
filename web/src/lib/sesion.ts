@@ -1,6 +1,6 @@
 import "server-only";
 import { auth, authDeshabilitada, tieneAcceso } from "@/auth";
-import { esComercial } from "./permisos";
+import { esComercial, esBodeguero, puedeVerBodega } from "./permisos";
 import type { RolPerfil } from "./perfiles";
 
 /**
@@ -22,7 +22,7 @@ export type Operador = { email: string; rol: RolPerfil };
  * Solo para lo poco que un comercial puede tocar —la distribución de tiendas y
  * el refresco de colectas—. Todo lo demás pasa por `operadorActual`.
  */
-export async function sesionActual(): Promise<Operador | null> {
+export async function sesionActual(alcance: "soporte" | "bodega" = "soporte"): Promise<Operador | null> {
   // Con el bypass de desarrollo prendido no hay sesión que mirar. Queda como
   // admin para poder trabajar sobre la pantalla de perfiles, y con un correo
   // que se distingue a simple vista de uno real en la base.
@@ -32,10 +32,18 @@ export async function sesionActual(): Promise<Operador | null> {
   const email = sesion?.user?.email ?? null;
   const rol = sesion?.user?.rol ?? null;
   if (!email || !tieneAcceso(email, rol)) return null;
+  // Las acciones existentes, incluidas las habilitadas a Comercial, nunca
+  // conceden permisos al rol de consulta de Bodega.
+  if (esBodeguero(rol) && alcance !== "bodega") return null;
 
   // Quien entró por la lista blanca de Google no tiene perfil en la base, así
   // que no es admin: administrar perfiles pide tener uno.
   return { email, rol: rol ?? "operador" };
+}
+
+export async function sesionBodega(): Promise<Operador | null> {
+  const sesion = await sesionActual("bodega");
+  return sesion && puedeVerBodega(sesion.rol) ? sesion : null;
 }
 
 /**

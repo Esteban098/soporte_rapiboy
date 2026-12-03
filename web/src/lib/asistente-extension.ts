@@ -63,7 +63,7 @@ export async function generarTokenExtension(
   email: string,
 ): Promise<{ token: string; venceEn: Date } | { error: string }> {
   const perfil = await buscarPerfil(email);
-  if (!perfil || !perfil.activo || perfil.rol === "comercial") {
+  if (!perfil || !perfil.activo || (perfil.rol !== "admin" && perfil.rol !== "operador")) {
     return { error: "Tu perfil no puede vincular el Asistente." };
   }
 
@@ -126,7 +126,7 @@ export async function operadorDesdeTokenExtension(request: Request): Promise<Ope
     { id: "eq." + fila.perfil_id, activo: "eq.true", limit: "1" },
   );
   const perfil = perfiles[0];
-  if (!perfil || perfil.rol === "comercial") return null;
+  if (!perfil || (perfil.rol !== "admin" && perfil.rol !== "operador")) return null;
 
   await actualizarFila(TABLA_ASISTENTE_EXTENSION_TOKENS, fila.id, {
     ultimo_uso: new Date().toISOString(),

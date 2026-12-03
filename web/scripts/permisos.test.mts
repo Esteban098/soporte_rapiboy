@@ -97,8 +97,9 @@ test("Meta alcanza su webhook público y la ruta autentica sus desafíos y firma
 test("perfiles.sql trae el rol comercial en una base nueva y en una existente", () => {
   const sql = fuente("../supabase/perfiles.sql").replace(/--[^\n]*/g, "");
 
-  // Base nueva: el tipo nace con los tres roles.
-  assert.match(sql, /create type public\.rol_perfil as enum \('admin', 'operador', 'comercial'\)/);
+  // Base nueva: conserva Comercial y agrega el rol de consulta de Bodega.
+  assert.match(sql, /create type public\.rol_perfil as enum \('admin', 'operador', 'comercial', 'bodeguero'\)/);
+  assert.match(sql, /alter type public\.rol_perfil add value if not exists 'bodeguero'/);
 
   // Base existente: el `create type` choca con el tipo que ya está y no hace
   // nada, así que sin esta línea el rol nunca llegaría.

@@ -1020,6 +1020,11 @@ desactualizado era la base, no la copia.
 
 ## Los botones del Live tracker
 
+La pantalla compacta para celular está en **`/bodega`**. Incluye SLA global y
+por repartidor, control de salida y última ubicación. El rol **Bodeguero**,
+asignable desde Perfiles, tiene acceso exclusivo a esa pantalla. Requiere la
+migración 55 y el flujo 22; consultar [instalación, fórmulas y actualización](docs/bodega-sla.md).
+
 Son otros dos, con su propio endpoint cada uno, y no pasan por
 `app/actualizar.ts`:
 

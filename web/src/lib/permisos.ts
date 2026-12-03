@@ -10,7 +10,7 @@
  * muestre algo que el proxy bloquea, o al revés.
  */
 
-export const ROLES_PERFIL = ["admin", "operador", "comercial"] as const;
+export const ROLES_PERFIL = ["admin", "operador", "comercial", "bodeguero"] as const;
 
 export type RolPerfil = (typeof ROLES_PERFIL)[number];
 
@@ -18,6 +18,7 @@ export const ETIQUETA_ROL: Record<RolPerfil, string> = {
   admin: "Administrador",
   operador: "Operador",
   comercial: "Comercial",
+  bodeguero: "Bodeguero",
 };
 
 /** Un valor cualquiera como rol. Lo que no se reconoce baja a `operador`, nunca sube a admin. */
@@ -35,6 +36,16 @@ export function esComercial(rol: RolPerfil | null | undefined): boolean {
   return rol === "comercial";
 }
 
+export function esBodeguero(rol: RolPerfil | null | undefined): boolean {
+  return rol === "bodeguero";
+}
+
+export const RUTAS_BODEGUERO = ["/bodega", "/api/bodega/datos", "/api/bodega/actualizar", "/api/bodega/paquetes"] as const;
+
+export function puedeVerBodega(rol: RolPerfil | null | undefined): boolean {
+  return rol === "admin" || rol === "operador" || rol === "bodeguero";
+}
+
 /**
  * Si un rol puede abrir una ruta.
  *
@@ -43,6 +54,7 @@ export function esComercial(rol: RolPerfil | null | undefined): boolean {
  * pantallas llama a esos endpoints, que son del live tracker.
  */
 export function puedeVerRuta(rol: RolPerfil | null | undefined, ruta: string): boolean {
+  if (esBodeguero(rol)) return (RUTAS_BODEGUERO as readonly string[]).includes(ruta.length > 1 ? ruta.replace(/\/+$/, "") : ruta);
   if (!esComercial(rol)) return true;
   const limpia = ruta.length > 1 ? ruta.replace(/\/+$/, "") : ruta;
   return (RUTAS_COMERCIAL as readonly string[]).includes(limpia);
@@ -50,5 +62,6 @@ export function puedeVerRuta(rol: RolPerfil | null | undefined, ruta: string): b
 
 /** A dónde va alguien al entrar, o cuando pide una pantalla que no le toca. */
 export function inicioDe(rol: RolPerfil | null | undefined): string {
+  if (esBodeguero(rol)) return "/bodega";
   return esComercial(rol) ? RUTAS_COMERCIAL[0] : "/";
 }
