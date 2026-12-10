@@ -99,6 +99,7 @@ export function filasDePedidos(pedidos: Pedido[], hoy = Date.now()): Fila[] {
     cobrado: pedido.cobrado,
     motivoSiniestro: pedido.motivoSiniestro,
     comentarioSiniestro: pedido.comentarioSiniestro,
+    siniestroCargadoPor: pedido.siniestroCargadoPor,
     destino: pedido.destino,
     zona: pedido.poligono,
     visitas: pedido.visitas,

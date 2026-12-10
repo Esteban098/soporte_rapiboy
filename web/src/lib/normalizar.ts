@@ -74,6 +74,8 @@ export type Pedido = ReferenciasViaje & {
   motivoSiniestro: string;
   /** Comentario libre asociado al siniestro. */
   comentarioSiniestro: string;
+  /** Usuario que dio de alta el siniestro; no es el último editor. */
+  siniestroCargadoPor: string;
   /**
    * Lo que pasó la tienda para concretar la entrega. Son datos del cliente, y
    * se muestran en el tablero porque el equipo los necesita para trabajar el
@@ -169,6 +171,7 @@ export type CampoPedido =
   | "cobrado"
   | "motivoSiniestro"
   | "comentarioSiniestro"
+  | "siniestroCargadoPor"
   | "enlace"
   | "reclamo"
   | "ubicacion"
@@ -218,6 +221,7 @@ const ALIAS: Record<Exclude<CampoPedido, "demora">, string[]> = {
   cobrado: ["cobrado"],
   motivoSiniestro: ["motivo_siniestro", "motivo siniestro", "motivosiniestro"],
   comentarioSiniestro: ["comentario_siniestro", "comentario siniestro", "comentariosiniestro"],
+  siniestroCargadoPor: ["siniestro_cargado_por", "siniestrocargadopor"],
   enlace: ["enlace"],
   reclamo: ["reclamo tienda", "reclamotienda", "reclamo_tienda"],
   ubicacion: ["ubicacion", "ubicación"],
@@ -389,6 +393,7 @@ export function parsearPedido(fila: string[], mapa: MapaColumnas): Pedido | null
     reclamoTienda: celda(fila, mapa.reclamo),
     motivoSiniestro: celda(fila, mapa.motivoSiniestro),
     comentarioSiniestro: celda(fila, mapa.comentarioSiniestro),
+    siniestroCargadoPor: celda(fila, mapa.siniestroCargadoPor),
     ubicacion: celda(fila, mapa.ubicacion),
     telefono: celda(fila, mapa.telefono),
     tieneDatosTienda: celda(fila, mapa.ubicacion) !== "" || celda(fila, mapa.telefono) !== "",

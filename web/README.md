@@ -812,6 +812,11 @@ todo. Repetir la función es seguro.
 
 ### Siniestrados
 
+- **Cargado por** registra el correo del usuario autenticado que agrega un
+  paquete desde Siniestrados. Se conserva al editar, refrescar y pasar al
+  Histórico; los registros anteriores o automáticos sin autor conocido muestran
+  `—`. Requiere instalar `supabase/migracion-58-siniestrados-cargado-por.sql`
+  antes de desplegar. No se obtiene del último editor ni se modifica desde la tabla.
 - `/siniestrados` muestra los casos con estado actual `Siniestrado` de la misma
   ventana que Mes en curso: mes anterior y actual del 1 al 9; solo actual desde
   el día 10.

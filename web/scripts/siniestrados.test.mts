@@ -15,6 +15,17 @@ import {
 
 const encabezado = ["id", "fecha_creacion", "fecha_programado", "estado", "valor_producto"];
 const mapa = mapearColumnas(encabezado);
+test("Cargado por conserva el autor del alta y no lo infiere del último editor", () => {
+  const campos = [...encabezado, "siniestro_cargado_por", "editado_por"];
+  const p = parsearPedido(["1", "2026-12-01", "2026-12-01", "Siniestrado", "100", "autor@example.test", "editor@example.test"], mapearColumnas(campos))!;
+  assert.equal(p.siniestroCargadoPor, "autor@example.test");
+  assert.equal(filasDePedidos([p])[0].siniestroCargadoPor, "autor@example.test");
+  const previo = parsearPedido(["2", "2026-12-01", "2026-12-01", "Siniestrado", "100", "editor@example.test"], mapearColumnas([...encabezado, "editado_por"]))!;
+  assert.equal(previo.siniestroCargadoPor, "");
+  assert.ok(COLUMNAS_INICIALES_SINIESTRADOS.includes("siniestroCargadoPor"));
+  const accion = readFileSync(new URL("../src/app/casos.ts", import.meta.url), "utf8");
+  assert.match(accion, /siniestro_cargado_por: quien/);
+});
 function pedido(id: number, mes: string, estado = "Siniestrado", valor = "1250.50") {
   const resultado = parsearPedido([String(id), `${mes}-01`, "2026-09-06", estado, valor], mapa);
   assert.ok(resultado);
@@ -62,8 +73,8 @@ test("aviso, cobro y 70% se normalizan sin confundir datos ausentes", () => {
   assert.equal(filasDePedidos([cobrado])[0].siniestroAvisado, true);
   assert.equal(filasDePedidos([cobrado])[0].cobrado, true);
   assert.equal(filasDePedidos([cobrado])[0].valor70, 875.35);
-  assert.deepEqual(COLUMNAS_COBRO.map(c => c.clave), ["valor70", "siniestroAvisado", "cobrado", "motivoSiniestro", "comentarioSiniestro"]);
-  assert.deepEqual([...COLUMNAS_INICIALES_SINIESTRADOS], ["id", "estado", "repartidor", "tienda", "valorProducto", "valor70", "siniestroAvisado", "cobrado", "motivoSiniestro", "comentarioSiniestro"]);
+  assert.deepEqual(COLUMNAS_COBRO.map(c => c.clave), ["valor70", "siniestroAvisado", "cobrado", "motivoSiniestro", "comentarioSiniestro", "siniestroCargadoPor"]);
+  assert.deepEqual([...COLUMNAS_INICIALES_SINIESTRADOS], ["id", "estado", "repartidor", "tienda", "valorProducto", "valor70", "siniestroAvisado", "cobrado", "motivoSiniestro", "comentarioSiniestro", "siniestroCargadoPor"]);
   assert.equal(esOrigenCobro("mensual"), true);
   assert.equal(esOrigenCobro("historico"), true);
   for (const origen of [null, "perfiles", "mensual_historico", "", 1, {}]) {
@@ -121,7 +132,7 @@ for (const [archivo, consulta, transformar, guardar] of flujos) {
     }
     const columnas = nodo(guardar).parameters.columns!.value;
     assert.equal(columnas.valor_producto, "={{ $json.valor_producto }}");
-    for (const campo of ["reclamo_tienda", "ubicacion", "telefono", "aviso", "avisado_en", "foto", "editado_por", "editado_en", "cobrado", "siniestro_avisado", "valor_70", "motivo_siniestro", "comentario_siniestro"]) {
+    for (const campo of ["reclamo_tienda", "ubicacion", "telefono", "aviso", "avisado_en", "foto", "editado_por", "editado_en", "cobrado", "siniestro_avisado", "valor_70", "motivo_siniestro", "comentario_siniestro", "siniestro_cargado_por"]) {
       assert.ok(!(campo in columnas), `No debe actualizar ${campo}`);
     }
     if (archivo.startsWith("04")) {

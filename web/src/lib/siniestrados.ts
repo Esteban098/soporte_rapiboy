@@ -14,6 +14,7 @@ export const COLUMNAS_COBRO: Columna[] = [
   { clave: "cobrado", titulo: "Cobrado", tipo: "cobrado" },
   { clave: "motivoSiniestro", titulo: "Motivo", tipo: "texto" },
   { clave: "comentarioSiniestro", titulo: "Comentario", tipo: "texto" },
+  { clave: "siniestroCargadoPor", titulo: "Cargado por", tipo: "texto" },
 ];
 
 export const COLUMNAS_INICIALES_SINIESTRADOS = [
@@ -27,6 +28,7 @@ export const COLUMNAS_INICIALES_SINIESTRADOS = [
   "cobrado",
   "motivoSiniestro",
   "comentarioSiniestro",
+  "siniestroCargadoPor",
 ] as const;
 
 export const TITULOS_COLUMNAS_SINIESTRADOS: Record<string, string> = {

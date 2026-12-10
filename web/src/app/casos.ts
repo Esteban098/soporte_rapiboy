@@ -148,6 +148,7 @@ export async function agregarPaquete(entrada: string | number, datos: DatosPaque
   const columnas = esSiniestro
     ? {
         ...aColumnasSiniestro(datos, quien),
+        siniestro_cargado_por: quien,
         estado: "Siniestrado",
         fecha_creacion: fechaProvisoria,
         fecha_programado: fechaProvisoria,

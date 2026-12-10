@@ -26,6 +26,11 @@ export default async function Siniestrados() {
         dek="Casos de Mensual cuyo estado actual es Siniestrado. Hasta el día 9 se incluye el mes anterior; el día 10 pasa a Siniestrados Historial con la rotación habitual."
       />
       <ResumenSiniestrados pedidos={filtrados} />
+      {modoDatos() === "supabase" && pedidos.length > 0 && !campos.includes("siniestroCargadoPor") ? (
+        <Callout tono="warning" titulo="Falta habilitar el autor del alta">
+          Ejecutá <code>web/supabase/migracion-58-siniestrados-cargado-por.sql</code> para registrar quién carga cada siniestro.
+        </Callout>
+      ) : null}
       {modoDatos() === "supabase" && pedidos.length > 0 && (!campos.includes("cobrado") || !campos.includes("siniestroAvisado")) ? (
         <Callout tono="warning" titulo="Falta habilitar la gestión de siniestros en la base">
           Ejecutá las migraciones 03 y 56 y actualizá esta pantalla.
