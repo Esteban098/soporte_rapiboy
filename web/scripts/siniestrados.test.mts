@@ -15,7 +15,7 @@ import {
 
 const encabezado = ["id", "fecha_creacion", "fecha_programado", "estado", "valor_producto"];
 const mapa = mapearColumnas(encabezado);
-test("Cargado por conserva el autor del alta y no lo infiere del último editor", () => {
+test("Cargado por muestra el responsable del aviso y no lo infiere del último editor", () => {
   const campos = [...encabezado, "siniestro_cargado_por", "editado_por"];
   const p = parsearPedido(["1", "2026-12-01", "2026-12-01", "Siniestrado", "100", "autor@example.test", "editor@example.test"], mapearColumnas(campos))!;
   assert.equal(p.siniestroCargadoPor, "autor@example.test");
@@ -24,7 +24,7 @@ test("Cargado por conserva el autor del alta y no lo infiere del último editor"
   assert.equal(previo.siniestroCargadoPor, "");
   assert.ok(COLUMNAS_INICIALES_SINIESTRADOS.includes("siniestroCargadoPor"));
   const accion = readFileSync(new URL("../src/app/casos.ts", import.meta.url), "utf8");
-  assert.match(accion, /siniestro_cargado_por: quien/);
+  assert.doesNotMatch(accion, /siniestro_cargado_por: quien/);
 });
 function pedido(id: number, mes: string, estado = "Siniestrado", valor = "1250.50") {
   const resultado = parsearPedido([String(id), `${mes}-01`, "2026-09-06", estado, valor], mapa);

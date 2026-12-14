@@ -812,11 +812,14 @@ todo. Repetir la función es seguro.
 
 ### Siniestrados
 
-- **Cargado por** registra el correo del usuario autenticado que agrega un
-  paquete desde Siniestrados. Se conserva al editar, refrescar y pasar al
-  Histórico; los registros anteriores o automáticos sin autor conocido muestran
-  `—`. Requiere instalar `supabase/migracion-58-siniestrados-cargado-por.sql`
-  antes de desplegar. No se obtiene del último editor ni se modifica desde la tabla.
+- **Cargado por** muestra al usuario que marcó **Avisado**, tomado del historial
+  de avisos y de la sesión autenticada. El alta manual no asigna ese campo.
+  Desmarcar conserva el último responsable; marcar nuevamente lo actualiza.
+  Cobrar activa también Avisado si estaba pendiente y registra al operador.
+  Se conserva al editar, refrescar y archivar. Instalar las migraciones 58 y
+  `supabase/migracion-59-siniestrados-autor-aviso.sql` en ese orden. La 59
+  recupera responsables anteriores desde auditoría; sin aviso humano registrado
+  muestra `—`, aunque exista un último editor o autor del alta manual.
 - `/siniestrados` muestra los casos con estado actual `Siniestrado` de la misma
   ventana que Mes en curso: mes anterior y actual del 1 al 9; solo actual desde
   el día 10.

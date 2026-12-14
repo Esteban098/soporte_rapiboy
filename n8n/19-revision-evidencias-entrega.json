@@ -27,7 +27,8 @@
       "position": [
         -900,
         0
-      ]
+      ],
+      "disabled": true
     },
     {
       "parameters": {},
@@ -38,7 +39,8 @@
       "position": [
         -900,
         160
-      ]
+      ],
+      "disabled": true
     },
     {
       "parameters": {
@@ -207,28 +209,6 @@
     }
   ],
   "connections": {
-    "Cada 10 min de 15 a 23 MX": {
-      "main": [
-        [
-          {
-            "node": "Leer configuración",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Ejecución manual": {
-      "main": [
-        [
-          {
-            "node": "Leer configuración",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Leer configuración": {
       "main": [
         [
@@ -296,7 +276,7 @@
         ]
       ]
     },
-    "Limpieza diaria 23:15 MX": {
+    "Limpieza diaria 02:15 ARG": {
       "main": [
         [
           {

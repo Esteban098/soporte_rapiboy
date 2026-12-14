@@ -1,4 +1,5 @@
 import "server-only";
+import { analisisEvidenciasPausado } from "./pausas-operativas";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { ReferenciasViaje } from "./identificadores-viaje";
 import { referenciasDeViajes } from "./referencias-viaje-datos";
@@ -182,6 +183,7 @@ export function validarEntrada(valor: unknown): EvidenciaEntrada {
 }
 
 export async function procesarEvidencia(entrada: EvidenciaEntrada): Promise<{ estado: string; id?: string }> {
+  if (analisisEvidenciasPausado()) return { estado: "pausado" };
   if (!enVentanaEvidencias()) return { estado: "fuera_de_ventana" };
   const id = await ejecutarRpc<string | null>("evidencia_entrega_reclamar", {
     p_clave_origen: entrada.claveOrigen,
@@ -422,6 +424,7 @@ export async function cargarPanelEvidencias(): Promise<{
 }
 
 export async function alertasEmergentes(): Promise<EvidenciaPanel[]> {
+  if (analisisEvidenciasPausado()) return [];
   if (!enVentanaEvidencias()) return [];
   const [config] = await consultarFresco<Configuracion>(TABLA_EVIDENCIAS_CONFIG, { id: "eq.true", limit: "1" });
   if (!config || config.modo !== "ACTIVO") return [];
