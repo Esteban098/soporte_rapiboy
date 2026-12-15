@@ -15,6 +15,7 @@
  * que no está acá se registra con costo `null` —«sin precio»—, nunca en cero.
  */
 export const PRECIOS: Record<string, { entrada: number; cache: number; salida: number }> = {
+  "gpt-6.1-terra": { entrada: 1, cache: 0.05, salida: 5 },
   "gpt-5-mini": { entrada: 0.25, cache: 0.025, salida: 2 },
   "gpt-5": { entrada: 1.25, cache: 0.125, salida: 10 },
   "gpt-5.1": { entrada: 1.25, cache: 0.125, salida: 10 },

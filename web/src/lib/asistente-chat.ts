@@ -14,8 +14,7 @@ import { asistenteConfig } from "./config";
  * La conversación con OpenAI: pregunta, el modelo pide herramientas, el
  * servidor las ejecuta, y así hasta que contesta.
  *
- * Va con `fetch` directo, como `resumen.ts`: una dependencia menos, y el
- * formato de function calling es estable.
+ * Usa Responses API sin almacenamiento remoto de la conversación.
  */
 
 /** Vueltas de herramientas por pregunta. Cinco alcanzan para cruzar datos. */
@@ -35,29 +34,41 @@ export type RespuestaAsistente =
   | { ok: true; texto: string; herramientas: string[]; uso: UsoPregunta }
   | { ok: false; error: string; status: number; uso: UsoPregunta | null };
 
-type MensajeOpenAI =
-  | { role: "system" | "user"; content: string }
-  | { role: "assistant"; content: string | null; tool_calls?: LlamadaHerramienta[] }
-  | { role: "tool"; tool_call_id: string; content: string };
-
-type LlamadaHerramienta = {
-  id: string;
-  type: "function";
-  function: { name: string; arguments: string };
-};
-
+type ItemOpenAI = Record<string, unknown>;
+type LlamadaHerramienta = { type: "function_call"; call_id: string; name: string; arguments: string };
 type RespuestaOpenAI = {
-  choices?: { message?: { content?: string | null; tool_calls?: LlamadaHerramienta[] } }[];
-  usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
+  status?: string;
+  output?: ItemOpenAI[];
+  error?: { code?: string; param?: string; type?: string };
+  usage?: { input_tokens?: number; output_tokens?: number; input_tokens_details?: { cached_tokens?: number } };
 };
+
+/** Solo metadatos técnicos; nunca el cuerpo que puede repetir datos del usuario. */
+function registrarError(respuesta: Response, modelo: string, error?: RespuestaOpenAI["error"]) {
+  const identificador = (valor: unknown) => typeof valor === "string" && /^[\w.\[\]-]{1,150}$/.test(valor) ? valor : null;
+  console.error("[asistente] OpenAI rechazó la petición", {
+    status: respuesta.status, modelo,
+    codigo: identificador(error?.code), parametro: identificador(error?.param),
+    requestId: identificador(respuesta.headers.get("x-request-id")),
+  });
+}
+
+function mensajeError(status: number, codigo?: string): string {
+  if (status === 401 || status === 403) return "OpenAI rechazó el acceso del asistente. Un administrador debe revisar la clave y los permisos del proyecto.";
+  if (status === 404 || codigo === "model_not_found") return "El modelo configurado no está disponible o fue retirado. Un administrador debe revisar OPENAI_MODELO_ASISTENTE.";
+  if (codigo === "insufficient_quota") return "La cuenta de OpenAI no tiene crédito o cuota disponible. Un administrador debe revisar la facturación.";
+  if (status === 429) return "El asistente alcanzó temporalmente el límite de OpenAI. Probá de nuevo en un momento.";
+  if (status === 400) return "La configuración del asistente es incompatible con el modelo. Un administrador debe revisar la integración de OpenAI.";
+  return "OpenAI no pudo completar la consulta. Probá de nuevo en un momento.";
+}
 
 /**
- * Los modelos de razonamiento (gpt-5, o-series) no aceptan `temperature` ni
- * `max_tokens`, y piden `reasoning_effort`. Con esfuerzo bajo alcanza para
+ * Los modelos de razonamiento usan `reasoning.effort` en Responses y no
+ * reciben parámetros de muestreo heredados. Con esfuerzo bajo alcanza para
  * elegir una herramienta y cuesta bastante menos.
  */
 function esModeloDeRazonamiento(modelo: string): boolean {
-  return /^(gpt-5|o\d)/.test(modelo);
+  return /^(gpt-[5-9](?:[.-]|$)|o\d)/.test(modelo);
 }
 
 export async function responder(historial: MensajeChat[], quien: string): Promise<RespuestaAsistente> {
@@ -71,13 +82,9 @@ export async function responder(historial: MensajeChat[], quien: string): Promis
     };
   }
 
-  const mensajes: MensajeOpenAI[] = [
-    { role: "system", content: instrucciones() },
-    ...historial.map(
-      (m): MensajeOpenAI =>
-        m.rol === "usuario" ? { role: "user", content: m.texto } : { role: "assistant", content: m.texto },
-    ),
-  ];
+  const entradas: ItemOpenAI[] = historial.map((m) => ({
+    role: m.rol === "usuario" ? "user" : "assistant", content: m.texto,
+  }));
 
   const usadas: string[] = [];
   let entrada = 0;
@@ -98,28 +105,31 @@ export async function responder(historial: MensajeChat[], quien: string): Promis
 
     const cuerpo: Record<string, unknown> = {
       model: config.modelo,
-      messages: mensajes,
-      // Las herramientas se declaran siempre —el historial ya trae llamadas— y
-      // en la última vuelta se prohíben con `none`.
-      tools: HERRAMIENTAS,
+      instructions: instrucciones(),
+      input: entradas,
+      store: false,
+      include: ["reasoning.encrypted_content"],
+      // Los filtros opcionales conservan su semántica; el servidor valida cada herramienta.
+      tools: HERRAMIENTAS.map(({ function: funcion }) => ({ type: "function", ...funcion, strict: false })),
       tool_choice: conHerramientas ? "auto" : "none",
+      max_output_tokens: esModeloDeRazonamiento(config.modelo) ? 4000 : 1200,
       ...(esModeloDeRazonamiento(config.modelo)
-        ? { reasoning_effort: "low", max_completion_tokens: 4000 }
-        : { temperature: 0.2, max_tokens: 1200 }),
+        ? { reasoning: { effort: "low" } }
+        : { temperature: 0.2 }),
     };
 
     let respuesta: Response;
     llamadasAlModelo += 1;
     try {
-      respuesta = await fetch("https://api.openai.com/v1/chat/completions", {
+      respuesta = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",
         headers: { authorization: `Bearer ${config.clave}`, "content-type": "application/json" },
         body: JSON.stringify(cuerpo),
         cache: "no-store",
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-    } catch (error) {
-      console.error("[asistente] No se pudo llamar a OpenAI:", error);
+    } catch {
+      console.error("[asistente] No se pudo contactar con OpenAI", { modelo: config.modelo });
       return {
         ok: false,
         status: 502,
@@ -129,29 +139,36 @@ export async function responder(historial: MensajeChat[], quien: string): Promis
     }
 
     if (!respuesta.ok) {
-      const detalle = await respuesta.text().catch(() => "");
-      console.error(
-        `[asistente] OpenAI respondió ${respuesta.status} con el modelo ${config.modelo}:`,
-        detalle.slice(0, 500),
-      );
+      const detalle = await respuesta.json().catch(() => null) as RespuestaOpenAI | null;
+      registrarError(respuesta, config.modelo, detalle?.error);
       return {
         ok: false,
         status: 502,
-        error:
-          respuesta.status === 429
-            ? "El modelo está saturado o se agotó el crédito de OpenAI. Probá más tarde."
-            : "El modelo devolvió un error. Quedó registrado en el log del servidor.",
+        error: mensajeError(respuesta.status, detalle?.error?.code),
         uso: uso(),
       };
     }
 
-    const datos = (await respuesta.json()) as RespuestaOpenAI;
-    entrada += datos.usage?.prompt_tokens ?? 0;
-    enCache += datos.usage?.prompt_tokens_details?.cached_tokens ?? 0;
-    salida += datos.usage?.completion_tokens ?? 0;
-
-    const mensaje = datos.choices?.[0]?.message;
-    const llamadas = conHerramientas ? (mensaje?.tool_calls ?? []) : [];
+    let datos: RespuestaOpenAI;
+    try {
+      const crudo: unknown = await respuesta.json();
+      if (!crudo || typeof crudo !== "object" || Array.isArray(crudo)) throw new Error("Formato inválido");
+      datos = crudo as RespuestaOpenAI;
+    }
+    catch { return { ok: false, status: 502, error: "OpenAI devolvió una respuesta inválida. Probá de nuevo.", uso: uso() }; }
+    entrada += datos.usage?.input_tokens ?? 0;
+    enCache += datos.usage?.input_tokens_details?.cached_tokens ?? 0;
+    salida += datos.usage?.output_tokens ?? 0;
+    if (datos.error || datos.status === "failed") {
+      registrarError(respuesta, config.modelo, datos.error);
+      return { ok: false, status: 502, error: mensajeError(502, datos.error?.code), uso: uso() };
+    }
+    if (datos.status === "incomplete") {
+      return { ok: false, status: 502, error: "El modelo alcanzó su límite antes de completar la respuesta. Probá con una consulta más puntual.", uso: uso() };
+    }
+    const items = Array.isArray(datos.output) ? datos.output.filter((item) => item && typeof item === "object") : [];
+    const llamadas = conHerramientas ? items.filter((item): item is ItemOpenAI & LlamadaHerramienta =>
+      item.type === "function_call" && typeof item.call_id === "string" && typeof item.name === "string" && typeof item.arguments === "string") : [];
 
     if (llamadas.length === 0) {
       // Queda en el log quién preguntó y cuánto costó: es lo que permite ver el
@@ -161,27 +178,33 @@ export async function responder(historial: MensajeChat[], quien: string): Promis
           `${entrada} tokens de entrada (${enCache} en caché) · ${salida} de salida · ` +
           `herramientas: ${usadas.join(", ") || "ninguna"}`,
       );
-      const texto = mensaje?.content?.trim();
+      const texto = items.filter((item) => item.type === "message").flatMap((item) =>
+        Array.isArray(item.content) ? item.content.flatMap((bloque: { type?: string; text?: unknown; refusal?: unknown }) => {
+          const valor = bloque.type === "output_text" ? bloque.text : bloque.type === "refusal" ? bloque.refusal : null;
+          return typeof valor === "string" ? [valor] : [];
+        }) : [],
+      ).join("\n").trim();
       if (!texto) {
         return { ok: false, status: 502, error: "El modelo no devolvió respuesta. Probá reformular.", uso: uso() };
       }
       return { ok: true, texto, herramientas: usadas, uso: uso() };
     }
 
-    mensajes.push({ role: "assistant", content: mensaje?.content ?? null, tool_calls: llamadas });
+    // Con store:false hay que devolver todos los items, incluido el razonamiento cifrado.
+    entradas.push(...items);
 
     // Las herramientas de una misma vuelta no dependen entre sí.
     const resultados = await Promise.all(
       llamadas.map(async (llamada) => {
-        const nombre = llamada.function.name;
+        const nombre = llamada.name;
         usadas.push(nombre);
         const resultado = esHerramienta(nombre)
-          ? await ejecutarHerramienta(nombre, leerArgumentos(llamada.function.arguments))
+          ? await ejecutarHerramienta(nombre, leerArgumentos(llamada.arguments))
           : { error: `No existe la herramienta ${nombre}.` };
-        return { role: "tool" as const, tool_call_id: llamada.id, content: serializarResultado(resultado) };
+        return { type: "function_call_output", call_id: llamada.call_id, output: serializarResultado(resultado) };
       }),
     );
-    mensajes.push(...resultados);
+    entradas.push(...resultados);
   }
 
   // No se llega: la última vuelta no ofrece herramientas y siempre contesta.

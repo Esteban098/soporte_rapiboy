@@ -274,7 +274,7 @@ export function claveTomTom(): string | null {
 export function asistenteConfig(): { clave: string; modelo: string } | null {
   const clave = process.env.OPENAI_API_KEY?.trim();
   if (!clave) return null;
-  return { clave, modelo: process.env.OPENAI_MODELO_ASISTENTE?.trim() || "gpt-5-mini" };
+  return { clave, modelo: process.env.OPENAI_MODELO_ASISTENTE?.trim() || "gpt-6.1-terra" };
 }
 
 /**

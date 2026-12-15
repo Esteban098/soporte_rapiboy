@@ -675,7 +675,7 @@ cada pestaña por gid del endpoint `/export`.
    | `N8N_WEBHOOKS_DIRECTORIO` | la Production URL del webhook `actualizar-directorio` del flujo 13; la usan los botones Actualizar de Sellers y Drivers |
    | `ASISTENCIA_WEBHOOK_SECRET` | secreto largo compartido solo con el flujo 14 de n8n para recibir votos de encuesta |
    | `OPENAI_API_KEY` | opcional: resume los reportes de seguimiento y habilita el asistente |
-   | `OPENAI_MODELO_ASISTENTE` | opcional: modelo del asistente, por defecto `gpt-5-mini` |
+   | `OPENAI_MODELO_ASISTENTE` | opcional: modelo del asistente, por defecto `gpt-6.1-terra` mediante Responses API |
    | `N8N_WEBHOOK_HISTORIAL_VIAJE` | opcional: Production URL del webhook `historial-viaje` (flujo 11) |
    | `N8N_TOKEN_HISTORIAL_VIAJE` | opcional: el token de la credencial Header Auth de ese webhook (encabezado `ChatBot-Rapiboy-Token`) |
 
@@ -1289,8 +1289,15 @@ siguen omitiendo teléfonos, ubicaciones y domicilios cuando esos datos no son
 necesarios. La ficha inicial consulta el viaje directamente en RapiboyData y se
 entrega solo al operador autenticado.
 
-**Costo.** Cada pregunta hace de una a seis llamadas al modelo. Con
-`gpt-5-mini` ronda medio centavo de dólar por pregunta. Cada herramienta
+El chat usa Responses API sin almacenar la conversación en OpenAI
+(`store:false`). Conserva los items cifrados de razonamiento durante cada
+pregunta para continuar correctamente después de ejecutar herramientas.
+Los errores distinguen modelo no disponible, acceso rechazado, cuota agotada
+y límites temporales. El log conserva metadatos técnicos sin copiar el cuerpo
+del error ni los datos que el proveedor pudiera repetir.
+
+**Costo.** Cada pregunta hace de una a seis llamadas al modelo; el importe
+depende del modelo y de los tokens consumidos y queda estimado en la plataforma. Cada herramienta
 devuelve como mucho 50 filas, y el log del servidor anota por respuesta quién
 preguntó y cuántos tokens usó (`[asistente]`). Conviene fijar además un límite
 mensual en la cuenta de OpenAI (Settings ▸ Limits).

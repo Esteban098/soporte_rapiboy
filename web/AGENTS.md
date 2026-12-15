@@ -622,8 +622,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Colectas: `asignacion_colectas` y `colectas_realizadas` leen las mismas
   tablas que la pantalla, sin dirección, teléfono, correo ni precios.
 - Va con `fetch` a OpenAI. Modelo en
-  `OPENAI_MODELO_ASISTENTE` (por defecto `gpt-5-mini`); los modelos de
-  razonamiento no aceptan `temperature` ni `max_tokens`. Cada respuesta deja
+  `OPENAI_MODELO_ASISTENTE` (por defecto `gpt-6.1-terra`). El asistente usa
+  Responses API con `store:false` y reenvía los items de razonamiento cifrados
+  entre llamadas a herramientas; sus filtros opcionales usan `strict:false`.
+  No volver a Chat Completions: Terra requiere Responses para herramientas.
+  Los errores del proveedor registran solo estado, modelo, código, parámetro e
+  ID de petición, nunca su cuerpo; la pantalla distingue configuración, cuota
+  y fallos temporales. Los modelos de razonamiento no reciben `temperature`
+  ni `max_tokens`. Cada respuesta deja
   en el log quién preguntó y los tokens usados.
 
 - La extensión Firefox usa POST /api/asistente/extension. Es la única excepción

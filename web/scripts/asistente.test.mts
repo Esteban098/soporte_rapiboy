@@ -334,6 +334,7 @@ test("el costo se estima con el precio del modelo, y sin precio no es cero", () 
   // gpt-5-mini: 0,25 entrada · 0,025 en caché · 2 salida, por millón.
   // 3.000 × 0,25 + 2.000 × 0,025 + 300 × 2 = 1.400 millonésimas.
   assert.equal(costoEstimado("gpt-5-mini", { entrada: 5000, cache: 2000, salida: 300 }), 0.0014);
+  assert.equal(costoEstimado("gpt-6.1-terra", { entrada: 5000, cache: 2000, salida: 300 }), 0.0046);
   assert.equal(costoEstimado("modelo-inventado", { entrada: 1, cache: 0, salida: 1 }), null);
   // Más caché que entrada no puede dar negativo.
   assert.ok(costoEstimado("gpt-5-mini", { entrada: 10, cache: 50, salida: 0 })! >= 0);
