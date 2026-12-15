@@ -4,6 +4,17 @@ Envía el texto seleccionado en WhatsApp Web al flujo `07-firefox-gestiones`
 de n8n. El flujo interpreta el ID y los datos aportados por la tienda y actualiza
 las columnas de soporte de `public.mensual` en Supabase.
 
+Las cabeceras `Pedido: IDRapiboy-referencia` y
+`Pedido: IDRapiboy-IDFlex-referencia` conservan el primer segmento como ID
+Rapiboy, incluso con asteriscos de WhatsApp. Un mensaje completo que solo
+aporta un número alterno explícito se valida también con una regla local del
+flujo: acepta diez dígitos o el prefijo mexicano `52`, conserva los espacios
+y no confunde la referencia externa con el teléfono. Los mensajes ambiguos
+continúan requiriendo revisión. Esta interpretación vive en el flujo 07 de
+n8n: para activarla hay que actualizar ese flujo; no requiere reinstalar el
+complemento. Prueba de regresión desde `web/`:
+`node --import tsx scripts/firefox-gestiones-sql.test.mts`.
+
 También agrega el **Asistente operativo** como una pestaña delgada en el borde
 derecho. El panel entra desde ese lateral y se minimiza al pulsar fuera. Las
 respuestas muestran negritas y enlaces autorizados sin inyectar HTML. Se
