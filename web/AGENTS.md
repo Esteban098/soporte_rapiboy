@@ -122,12 +122,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   rotación los conserva en Histórico. En Histórico se pueden editar las filas
   existentes, sin altas ni bajas. En bases existentes, instalar
   `supabase/migracion-29-siniestrados-detalle.sql`.
-  La migración 58 agrega `siniestro_cargado_por` en Mensual e Histórico:
-  el alta manual desde Siniestrados guarda el correo de la sesión, nunca un
-  valor enviado por el navegador ni el último editor. «Cargado por» es de lectura.
-  Sus triggers conservan al autor en refrescos y recuperan el de Mensual antes
-  de que la rotación borre la fila. No inferir autores de registros previos ni
-  agregar esta columna a los mapeos de n8n.
+  La migración 58 agrega `siniestro_cargado_por` en Mensual e Histórico.
+  La migración 59 corrige su significado: «Cargado por» es quien marca Avisado,
+  según la última transición real a true en `siniestrados_avisos_historial`.
+  La RPC recibe el correo de la sesión, nunca del navegador. El alta manual
+  no asigna autor. Desmarcar Avisado conserva la última atribución; volver a
+  marcarlo registra al nuevo responsable. Cobrar sin aviso previo activa el
+  aviso en la misma transacción y atribuye a ese operador. El backfill usa
+  solo auditoría humana, excluye `migracion-56` y elimina atribuciones de altas
+  manuales sin aviso auditado. No inferir desde `editado_por` ni agregar esta
+  columna a los mapeos de n8n. Se conserva en refrescos y en Histórico.
   Para guardar motivo o comentario, la web valida el estado consultado en
   RapiboyData mediante el webhook 11. Al agregar desde Siniestrados se
   controla que el ID exista, esté en estado Siniestrado y no esté ya en Mensual
@@ -878,3 +882,17 @@ La prueba SQL corre en memoria, sin acceso a Supabase ni datos reales.
   (OpenStreetMap). Por eso sale del servidor y no del navegador, pide sesión y
   se cachea. Su política admite 1 consulta por segundo: no llamarlo en bucle ni
   por fila de una tabla.
+
+## Pausa temporal de operación (14/12/2026)
+
+- Análisis de Evidencias y SLA de Bodega pausados por defecto en
+  `src/lib/pausas-operativas.ts`. Los avisos deben coincidir con los bloqueos
+  del servidor. La pausa no afecta Live tracker ni la revisión humana existente.
+- n8n 19 conserva la limpieza diaria activa; sus disparadores de análisis
+  automático y manual están deshabilitados y desconectados. No desactivar el
+  workflow completo: se perdería la limpieza de siete días. n8n 22 está inactivo.
+- Reactivación explícita: variables `EVIDENCIAS_ANALISIS_PAUSADO=false` y
+  `BODEGA_SLA_PAUSADO=false`, desplegar y reactivar n8n según
+  `docs/pausas-operativas.md`. No cambiar los cron.
+- Validar con `node --conditions=react-server --import tsx scripts/pausas-operativas.test.mts`
+  y `npm run test:bodega`, además de los checks habituales.

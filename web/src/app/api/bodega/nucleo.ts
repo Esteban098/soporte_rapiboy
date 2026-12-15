@@ -6,12 +6,15 @@ import { leerBodega, leerPaquetesBodega, sincronizacionesBodega } from "@/lib/bo
 import { diaDeOperacion } from "@/lib/tracker";
 import { ejecutarSync } from "../live-tracker/nucleo";
 import { flujosDe } from "@/lib/config";
+import { slaBodegaPausado, AVISO_BODEGA_PAUSADA } from "@/lib/pausas-operativas";
 
 const headers = { "Cache-Control": "private, no-store" };
 const permitido = (sesion: Operador | null) => sesion && puedeVerBodega(sesion.rol);
+const respuestaPausa = () => NextResponse.json({ ok: false, pausado: true, error: AVISO_BODEGA_PAUSADA }, { status: 503, headers });
 
 export async function responderPaquetesBodega(sesion: Operador | null, id: string | null) {
   if (!permitido(sesion)) return NextResponse.json({ ok: false, error: "Sin permiso." }, { status: 403, headers });
+  if (slaBodegaPausado()) return respuestaPausa();
   if (!id || !/^\d+$/.test(id) || !Number.isSafeInteger(Number(id)) || Number(id) <= 0) return NextResponse.json({ ok: false, error: "Repartidor inválido." }, { status: 400, headers });
   try { return NextResponse.json({ ok: true, datos: await leerPaquetesBodega(Number(id)) }, { headers }); }
   catch { return NextResponse.json({ ok: false, error: "No se pudieron cargar los paquetes y sus evidencias." }, { status: 503, headers }); }
@@ -19,12 +22,14 @@ export async function responderPaquetesBodega(sesion: Operador | null, id: strin
 
 export async function responderBodega(sesion: Operador | null) {
   if (!permitido(sesion)) return NextResponse.json({ ok: false, error: "Sin permiso." }, { status: 403, headers });
+  if (slaBodegaPausado()) return respuestaPausa();
   try { return NextResponse.json({ ok: true, datos: await leerBodega() }, { headers }); }
   catch { return NextResponse.json({ ok: false, error: "No se pudo leer la jornada. Revisá la conexión y la migración 55." }, { status: 503, headers }); }
 }
 
 export async function actualizarBodega(sesion: Operador | null) {
   if (!permitido(sesion)) return NextResponse.json({ ok: false, error: "Sin permiso." }, { status: 403, headers });
+  if (slaBodegaPausado()) return respuestaPausa();
   const dia = diaDeOperacion();
   try {
     const ultimas = await sincronizacionesBodega(dia);

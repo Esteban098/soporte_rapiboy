@@ -9,6 +9,8 @@ import { actualizarBodega, responderBodega, responderPaquetesBodega } from "../s
 import { diaDeOperacion } from "../src/lib/tracker";
 
 const DIA = "2026-12-01";
+// Esta suite valida la operación activa; pausas-operativas.test valida la pausa.
+process.env.BODEGA_SLA_PAUSADO = "false";
 const AHORA = Date.parse("2026-12-02T04:00:00Z");
 const paquete = (v: Partial<PaqueteBodega> = {}): PaqueteBodega => ({
   id_viaje: 1, id_motoboy: 7, id_ruta: 10, id_flex: null, nombre_estado: "Para retirar",

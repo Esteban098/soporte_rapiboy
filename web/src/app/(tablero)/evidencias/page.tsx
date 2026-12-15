@@ -6,6 +6,7 @@ import { modoDatos } from "@/lib/config";
 import { cargarPanelEvidencias } from "@/lib/evidencias";
 import { esAdmin } from "@/lib/sesion";
 import { TablaFaltante } from "@/lib/supabase";
+import { analisisEvidenciasPausado, AVISO_EVIDENCIAS_PAUSADAS } from "@/lib/pausas-operativas";
 
 export const metadata = { title: "Evidencias de entrega" };
 
@@ -23,6 +24,7 @@ export default async function Evidencias() {
   const geograficas = panel.pendientesHoy.filter((p) => p.estadoGeografico === "FUERA_DEL_RANGO").length;
   return <>
     <PageHead eyebrow="Control de visitas" titulo="Evidencias" dek="Fotos, domicilios y ubicación de entregas e intentos visitados." />
+    {analisisEvidenciasPausado() ? <Callout tono="warning" titulo="Análisis automático pausado">{AVISO_EVIDENCIAS_PAUSADAS}</Callout> : null}
     {panel.config.radio_geografico_m == null ? <Callout tono="warning" titulo="Validación geográfica pendiente de instalar">Aplicá <code>migracion-48-evidencias-geografia.sql</code> antes de desplegar el procesador nuevo y actualizar el flujo 19.</Callout> : null}
     <div className={estilos.kpis}>
       <Kpi etiqueta="Pendientes de hoy" valor={String(panel.pendientesHoy.length)} nota="requieren decisión humana" tono={panel.pendientesHoy.length ? "warning" : "neutral"} />

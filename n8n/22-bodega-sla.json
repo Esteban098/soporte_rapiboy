@@ -849,5 +849,6 @@
       ],
       "description": "Consulta estados, visitas y retiros; actualiza solo columnas de SLA y conserva el detalle."
     }
-  ]
+  ],
+  "active": false
 }
