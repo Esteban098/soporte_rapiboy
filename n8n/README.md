@@ -718,6 +718,15 @@ el cruce con Seguimiento; después el asistente continúa normalmente.
 - Se importa **apagado**. Para usarlo: elegir la credencial Header Auth en el
   nodo **Asistente**, confirmar la de SQL Server y activarlo.
 
+## Directorios usados por los avisos
+
+Los flujos activos de información a drivers, CEDIS y Pendientes consultan los
+grupos en `public.drivers_activos`; no dependen de la hoja intermedia
+`DB_Webhook`. La plantilla 03 mantiene esa misma lectura y conserva sus envíos
+deshabilitados al importarla. La sincronización de la hoja consulta primero el
+origen y limpia valores conservando cabeceras, sin eliminar filas físicas.
+Detalle, flujos afectados y pruebas: [operacion-directorios.md](operacion-directorios.md).
+
 ## Lo que está apagado
 
 `03-whatsapp-apagado.json` se importa con el workflow inactivo y con tres nodos

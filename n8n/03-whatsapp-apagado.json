@@ -24,7 +24,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "-- A quién hay que avisarle hoy.\n--\n-- Reemplaza la lectura de la hoja Mensual y el filtro por AVISO = 'NO AVISADO'.\n-- `informacion_enviar` es columna generada: ya viene armado el mensaje.\nselect id, repartidor, informacion_enviar\n  from public.mensual\n where estado = 'Retirado en camino a destino'\n   and aviso = 'NO AVISADO'\n   and informacion_enviar is not null\n order by id;",
+        "query": "-- A quién hay que avisarle hoy.\n--\n-- Reemplaza la lectura de la hoja Mensual y el filtro por AVISO = 'NO AVISADO'.\n-- `informacion_enviar` es columna generada: ya viene armado el mensaje.\nselect id, repartidor, informacion_enviar, lower(regexp_replace(translate(btrim(repartidor), 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun'), '\\s+', ' ', 'g')) as clave_repartidor\n  from public.mensual\n where estado = 'Retirado en camino a destino'\n   and aviso = 'NO AVISADO'\n   and informacion_enviar is not null\n order by id;",
         "options": {}
       },
       "type": "n8n-nodes-base.postgres",
@@ -44,20 +44,12 @@
     },
     {
       "parameters": {
-        "documentId": {
-          "__rl": true,
-          "mode": "list",
-          "value": "1xV3HJrI_dN-yLKicenYjnHdJpvWNctgU-wS19o0_1XE"
-        },
-        "sheetName": {
-          "__rl": true,
-          "mode": "list",
-          "value": 672620116
-        },
+        "operation": "executeQuery",
+        "query": "-- Mensual conserva el nombre histórico del driver. Normalizar el cruce y\n-- descartar nombres con grupos diferentes evita destinatarios ambiguos.\nwith directorio as (\n  select id_motoboy, nombre, grupo_jid,\n         lower(regexp_replace(\n           translate(btrim(nombre), 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun'),\n           '\\s+', ' ', 'g')) as clave_repartidor\n  from public.drivers_activos\n  where activo = true\n    and grupo_jid ~ '^[0-9]+(-[0-9]+)?@g[.]us$'\n)\nselect min(id_motoboy) as \"ID\", min(nombre) as \"nombre \", min(nombre) as nombre,\n       min(nombre) as \"Repartidor\",\n       min(grupo_jid) as waha, min(grupo_jid) as \"Id Grupo\", clave_repartidor\nfrom directorio\nwhere clave_repartidor <> ''\ngroup by clave_repartidor\nhaving count(distinct grupo_jid) = 1\norder by clave_repartidor;\n",
         "options": {}
       },
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
       "position": [
         -800,
         60
@@ -66,12 +58,12 @@
       "name": "Chats de los repartidores",
       "executeOnce": true,
       "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "wAlqaWIDo2IjQj5J",
-          "name": "Google Sheet credencial Esteban RPBY"
+        "postgres": {
+          "id": "REEMPLAZAR",
+          "name": "Supabase - tablero soporte"
         }
       },
-      "notes": "Este sheet NO es el que estamos cortando: es la libreta de contactos, vive en otro documento y se sigue leyendo igual."
+      "notes": "Directorio operativo de Supabase; no depende de DB_Webhook ni de fórmulas de Google Sheets."
     },
     {
       "parameters": {
@@ -80,8 +72,8 @@
         "mergeByFields": {
           "values": [
             {
-              "field1": "nombre ",
-              "field2": "repartidor"
+              "field1": "clave_repartidor",
+              "field2": "clave_repartidor"
             }
           ]
         },
@@ -286,20 +278,12 @@
     },
     {
       "parameters": {
-        "documentId": {
-          "__rl": true,
-          "mode": "list",
-          "value": "1qwOKAAmj5Pnw2hI-X0H-JvyFc9trDDPCVr_fjt_JFaM"
-        },
-        "sheetName": {
-          "__rl": true,
-          "mode": "list",
-          "value": 31504311
-        },
+        "operation": "executeQuery",
+        "query": "-- Mensual conserva el nombre histórico del driver. Normalizar el cruce y\n-- descartar nombres con grupos diferentes evita destinatarios ambiguos.\nwith directorio as (\n  select id_motoboy, nombre, grupo_jid,\n         lower(regexp_replace(\n           translate(btrim(nombre), 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun'),\n           '\\s+', ' ', 'g')) as clave_repartidor\n  from public.drivers_activos\n  where activo = true\n    and grupo_jid ~ '^[0-9]+(-[0-9]+)?@g[.]us$'\n)\nselect min(id_motoboy) as \"ID\", min(nombre) as \"nombre \", min(nombre) as nombre,\n       min(nombre) as \"Repartidor\",\n       min(grupo_jid) as waha, min(grupo_jid) as \"Id Grupo\", clave_repartidor\nfrom directorio\nwhere clave_repartidor <> ''\ngroup by clave_repartidor\nhaving count(distinct grupo_jid) = 1\norder by clave_repartidor;\n",
         "options": {}
       },
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
       "position": [
         -560,
         620
@@ -308,11 +292,12 @@
       "name": "Chats de los grupos",
       "executeOnce": true,
       "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "wAlqaWIDo2IjQj5J",
-          "name": "Google Sheet credencial Esteban RPBY"
+        "postgres": {
+          "id": "REEMPLAZAR",
+          "name": "Supabase - tablero soporte"
         }
-      }
+      },
+      "notes": "Directorio operativo de Supabase; no depende de DB_Webhook ni de fórmulas de Google Sheets."
     },
     {
       "parameters": {
