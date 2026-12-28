@@ -1,0 +1,253 @@
+{
+  "name": "[MX] Asistente · Reclamo de no recibido a driver",
+  "nodes": [
+    {
+      "name": "Reclamo",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "reclamo-no-recibido-driver",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      }
+    },
+    {
+      "name": "Validar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nconst {id, accion, operador} = $json.body ?? {};\nif (typeof id !== \"string\" || !/^[1-9]\\d{6,8}$/.test(id) || ![\"enviar\",\"simular\"].includes(accion) || !operador) throw Error(\"Solicitud inválida\");\nreturn [{json:{id,accion,operador}}];"
+      }
+    },
+    {
+      "name": "Entrega",
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=-- La reserva y la foto pertenecen al cambio de estado, no al viaje actual.\nSELECT V.Id AS id, V.Direccion AS domicilio, P.Nombre AS poligono,\n       H.Id AS evento, H.Foto AS foto, R.IdMotoboy AS driverId,\n       CONVERT(char(10), DATEADD(hour,-6,H.Fecha),103) + ' ' +\n       CONVERT(char(5), DATEADD(hour,-6,H.Fecha),108) AS fecha\nFROM dbo.Viaje V\nJOIN dbo.Usuario U ON U.Id=V.IdUsuario AND U.IdLocalidad=9\nLEFT JOIN dbo.Poligono P ON P.Id=V.IdPoligono\nOUTER APPLY (\n    SELECT TOP (1) HV.Id, HV.Fecha, HV.Foto, HV.IdReserva\n    FROM dbo.HistorialViaje HV\n    WHERE HV.IdViaje=V.Id AND HV.IdEstado=13 AND HV.Propiedad='IdEstado'\n    ORDER BY HV.Fecha DESC, HV.Id DESC\n) H\nLEFT JOIN dbo.ReservaxMotoboy R ON R.Id=H.IdReserva\nWHERE V.Id={{ Number($json.id) }};\n"
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "name": "Directorio",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=-- Una sola asignación activa en ambos sentidos. Una fila incluso sin grupo.\nWITH destino AS (\n  SELECT nombre, grupo_jid FROM public.drivers_activos\n  WHERE activo AND id_motoboy = {{ Number($json.driverId || 0) }}\n    AND grupo_jid ~ '^[0-9]+(-[0-9]+)?@g[.]us$'\n)\nSELECT min(nombre) AS driver, min(grupo_jid) AS grupo\nFROM destino\nHAVING count(*) = 1 AND (\n  SELECT count(*) FROM public.drivers_activos d\n  WHERE d.activo AND d.grupo_jid = (SELECT min(grupo_jid) FROM destino)\n) = 1;\n",
+        "options": {}
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "name": "Preparar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "jsCode": "function preparar(solicitud, viaje, destino, enviados, ahora) {\n  const { id, accion } = solicitud;\n  const parar = codigo => ({ id, codigo, enviar: false });\n  if (String(viaje.id) !== id || !viaje.evento || !viaje.fecha) return parar(\"entrega\");\n  if (!viaje.driverId) return parar(\"reserva\");\n  const limpiar = valor => String(valor ?? \"\").replace(/\\s+/g, \" \").trim();\n  const domicilio = limpiar(viaje.domicilio), poligono = limpiar(viaje.poligono);\n  if (!domicilio || !poligono) return parar(\"datos\");\n  const foto = limpiar(viaje.foto).replaceAll(\"\\\\\", \"/\");\n  if (!/^https:\\/\\/files\\.rapiboy\\.com\\/[^\\s?#]+\\.(jpe?g|png|webp)(\\?[^\\s]*)?$/i.test(foto)) return parar(\"foto\");\n  if (!destino.driver || !/^\\d+(-\\d+)?@g\\.us$/.test(destino.grupo)) return parar(\"grupo\");\n  const clave = id + \"-\" + viaje.evento;\n  if (enviados[clave] > ahora - 86400000) return parar(\"repetido\");\n  const caption = [\n    \"*Reclamo por paquete no recibido · #\" + id + \"*\",\n    \"Domicilio: \" + domicilio,\n    \"Polígono: \" + poligono,\n    \"Entrega registrada: \" + viaje.fecha + \" (hora de México)\",\n    \"\",\n    \"Hola, nos informan que no recibieron este paquete. Te compartimos la foto de tu entrega. ¿Qué sucedió? ¿Podés confirmar a quién y dónde lo entregaste?\",\n  ].join(\"\\n\");\n  if (caption.length > 1024) return parar(\"datos\");\n  const resumen = { id, driver: destino.driver, fecha: viaje.fecha };\n  if (accion !== \"enviar\") return { ...resumen, codigo: \"simulado\", enviar: false };\n  return { ...resumen, clave, enviar: true, payload: {\n    session: \"Esteban_Larcher\", chatId: destino.grupo, caption,\n    file: { url: foto, filename: \"entrega-\" + id + \".\" + foto.split(\"?\")[0].split(\".\").pop() },\n  }};\n}\nreturn [{json:preparar($('Validar').first().json,$('Entrega').first().json,$json,$getWorkflowStaticData('global'),Date.now())}];"
+      }
+    },
+    {
+      "name": "Enviar foto",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "enviar",
+              "leftValue": "={{ $json.enviar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://waha:3000/api/sendImage",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.payload }}",
+        "options": {
+          "timeout": 25000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": false
+    },
+    {
+      "name": "Confirmar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ],
+      "parameters": {
+        "jsCode": "function confirmar(preparado, respuesta, enviados, ahora) {\n  const { id, driver, fecha, clave } = preparado;\n  const mensajeId = respuesta.id?._serialized ?? respuesta.id;\n  if (typeof mensajeId !== \"string\" || !mensajeId.trim() || respuesta.error) return { id, codigo: \"incierto\" };\n  for (const k of Object.keys(enviados)) if (enviados[k] <= ahora - 86400000) delete enviados[k];\n  enviados[clave] = ahora;\n  return { id, driver, fecha, codigo: \"aceptado\", mensajeId };\n}\nreturn [{json:confirmar($('Preparar').first().json,$json,$getWorkflowStaticData('global'),Date.now())}];"
+      }
+    },
+    {
+      "name": "Sin envío",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        240
+      ],
+      "parameters": {
+        "jsCode": "return $input.all();"
+      }
+    }
+  ],
+  "connections": {
+    "Reclamo": {
+      "main": [
+        [
+          {
+            "node": "Validar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar": {
+      "main": [
+        [
+          {
+            "node": "Entrega",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrega": {
+      "main": [
+        [
+          {
+            "node": "Directorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Directorio": {
+      "main": [
+        [
+          {
+            "node": "Preparar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar": {
+      "main": [
+        [
+          {
+            "node": "Enviar foto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar foto": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sin envío",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Confirmar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "active": false
+}

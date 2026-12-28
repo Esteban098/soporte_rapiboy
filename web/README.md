@@ -1238,7 +1238,7 @@ del panel (`supabase.com/dashboard/project/<id>`).
 > pregunta o elegir una consulta que no era, y el tono de las respuestas se
 > sigue ajustando. Lo que contesta sale de los datos del tablero y del sistema,
 > pero conviene verificar antes de actuar sobre un caso. Los límites de
-> seguridad —solo lectura, qué datos salen, quién lo usa— no están en prueba.
+> seguridad del modelo y los permisos de acceso se mantienen durante la beta.
 
 Al lado de **Añadir seguimiento**, en todas las pantallas, está la pestaña
 **Asistente**: un chat que contesta preguntas sobre los datos del tablero
@@ -1251,7 +1251,19 @@ El panel se puede **minimizar** desde el encabezado para liberar espacio y
 volver a expandirlo sin perder los mensajes; el botón de cerrar lo oculta por
 completo.
 
-**Solo consulta.** El modelo no tiene acceso a la base: le pide al servidor
+**Reclamos de no recibido.** En el panel y en la extensión, un administrador
+u operador puede escribir `33916761 reclamo no recibido preguntar driver`
+con el ID del viaje. Esta orden **envía directamente** el reclamo con la foto,
+el domicilio, el polígono y la fecha al grupo operativo del driver. Escribir
+solo el ID abre la ficha del paquete.
+
+El servidor procesa la orden antes de consultar al modelo. Crea un caso
+abierto en Seguimiento si falta y conserva los casos existentes, incluso
+cerrados. Si falla el envío, el caso permanece registrado. Ante un resultado
+incierto, revisá el grupo antes de reintentar. Ver la
+[configuración y las pruebas del flujo 23](../n8n/reclamo-driver.md).
+
+**Consultas del modelo.** El modelo no tiene acceso a la base: le pide al servidor
 una de ocho consultas —paquete por ID, historial del viaje en el sistema, casos
 con filtros, métricas del mes, reportes de seguimiento, repartidor en vivo,
 asignación de colectas y colectas realizadas— y el servidor las responde con

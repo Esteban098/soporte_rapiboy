@@ -1,10 +1,12 @@
 import "server-only";
 
+import { revalidateTag } from "next/cache";
 import { fichaInicialPaquete, idDePrimeraConsulta, preguntaOperativaEnContexto, validarHistorial } from "./asistente";
 import { responder } from "./asistente-chat";
 import { ejecutarHerramienta } from "./asistente-datos";
 import { llegoAlTope, registrarUso } from "./asistente-uso";
 import { TOPE_DIARIO_ASISTENTE } from "./config";
+import { ordenReclamo, reclamarEntrega } from "./reclamo-driver";
 import type { Operador } from "./sesion";
 
 /** Respuesta común para el chat web y la extensión vinculada. */
@@ -12,6 +14,16 @@ export async function responderPedidoAsistente(pedido: Request, operador: Operad
   const cuerpo = (await pedido.json().catch(() => null)) as { mensajes?: unknown } | null;
   const historial = validarHistorial(cuerpo?.mensajes);
   if (!historial) return Response.json({ ok: false, error: "Falta la pregunta." }, { status: 400 });
+
+  const ultimo = historial.at(-1)!.texto;
+  const idReclamo = ordenReclamo(ultimo);
+  if (idReclamo) {
+    const texto = await reclamarEntrega(idReclamo, operador, () => revalidateTag("seguimiento", { expire: 0 }));
+    return Response.json({ ok: true, texto, herramientas: ["reclamo_driver"] });
+  }
+  if (/\breclamo\s+(?:de\s+)?no\s+recibido[,:.\s-]+preguntar/i.test(ultimo)) {
+    return Response.json({ ok: true, texto: "No envié nada. Usá «Reclamo de no recibido preguntar a driver ID» con un solo ID de viaje.", herramientas: [] });
+  }
 
   if (!preguntaOperativaEnContexto(historial)) {
     return Response.json(

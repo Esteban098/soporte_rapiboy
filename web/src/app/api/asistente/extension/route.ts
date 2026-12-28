@@ -10,4 +10,4 @@ export async function POST(pedido: Request) {
 }
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 90;
