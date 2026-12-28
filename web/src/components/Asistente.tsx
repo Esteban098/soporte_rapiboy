@@ -2,20 +2,11 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { GruposAgente } from "./GruposAgente";
+import type { Grupo } from "@/lib/mensaje-grupo";
 import type { MensajeChat } from "@/lib/asistente";
 import estilos from "./asistente.module.css";
-
-/**
- * Pestaña del asistente, fija abajo a la derecha en todo el tablero, al lado
- * de la de seguimiento.
- *
- * Está en todas las pantallas por lo mismo que Seguimiento: la duda sobre un
- * paquete aparece mirando cualquier cola, no parado en una pantalla de chat.
- * Como vive en el layout, la conversación sobrevive a la navegación.
- *
- * Solo lee: el servidor le ofrece al modelo herramientas de consulta y
- * ninguna que escriba.
- */
 
 const SUGERENCIAS = [
   "¿En qué estado está el paquete 30448011?",
@@ -27,6 +18,9 @@ const SUGERENCIAS = [
 type Entrada = MensajeChat & { error?: boolean };
 
 export function Asistente() {
+  const pagina = usePathname() === "/agente";
+  const [grupo, setGrupo] = useState<Grupo | null>(null);
+  const destino = pagina ? grupo : null;
   const [abierto, setAbierto] = useState(false);
   const [minimizado, setMinimizado] = useState(false);
   const [mensajes, setMensajes] = useState<Entrada[]>([]);
@@ -37,14 +31,14 @@ export function Asistente() {
 
   // Escape cierra, como cualquier panel que tape contenido.
   useEffect(() => {
-    if (!abierto) return;
+    if (!abierto || pagina) return;
     campo.current?.focus();
     const alTeclear = (evento: KeyboardEvent) => {
       if (evento.key === "Escape") setAbierto(false);
     };
     window.addEventListener("keydown", alTeclear);
     return () => window.removeEventListener("keydown", alTeclear);
-  }, [abierto]);
+  }, [abierto, pagina]);
 
   // La respuesta nueva queda a la vista.
   useEffect(() => {
@@ -52,13 +46,14 @@ export function Asistente() {
   }, [mensajes, pensando]);
 
   async function preguntar(pregunta: string) {
-    const texto = pregunta.trim();
-    if (!texto || pensando) return;
+    const texto = destino ? `Enviar a ${destino.tipo} #${destino.id}: ${pregunta.trim()}` : pregunta.trim();
+    if (!pregunta.trim() || pensando) return;
 
     // Los errores se muestran pero no viajan: no son parte de la conversación.
     const historial = [...mensajes.filter((m) => !m.error), { rol: "usuario" as const, texto }];
     setMensajes((previos) => [...previos, { rol: "usuario", texto }]);
     setBorrador("");
+    setGrupo(null);
     setPensando(true);
 
     try {
@@ -81,7 +76,7 @@ export function Asistente() {
     } catch {
       setMensajes((previos) => [
         ...previos,
-        { rol: "asistente", texto: "No hay conexión con el servidor. Probá de nuevo.", error: true },
+        { rol: "asistente", texto: "Se perdió la conexión. Si pediste un envío, revisá el grupo antes de reintentar.", error: true },
       ]);
     } finally {
       setPensando(false);
@@ -96,7 +91,7 @@ export function Asistente() {
     }
   }
 
-  if (!abierto) {
+  if (!pagina && !abierto) {
     return (
       <button
         type="button"
@@ -114,7 +109,7 @@ export function Asistente() {
     );
   }
 
-  if (minimizado) {
+  if (!pagina && minimizado) {
     return (
       <button
         type="button"
@@ -130,23 +125,24 @@ export function Asistente() {
     );
   }
 
-  return (
-    <section className={estilos.panel} aria-label="Asistente" data-noimprimir>
+  const panel = (
+    <section className={pagina ? estilos.amplio : estilos.panel} aria-label="Asistente" data-noimprimir>
       <header className={estilos.cabecera}>
         <h2 className={estilos.titulo}>
-          Asistente <span className={estilos.beta}>Beta</span>
+          {pagina ? "Conversación" : <Link href="/agente">Abrir agente ↗</Link>}
         </h2>
         <div className={estilos.acciones}>
           {mensajes.length > 0 ? (
             <button
               type="button"
               className={estilos.nueva}
-              onClick={() => setMensajes([])}
+              onClick={() => { setMensajes([]); setGrupo(null); setBorrador(""); }}
               disabled={pensando}
             >
               Nueva conversación
             </button>
           ) : null}
+          {!pagina && <>
           <button
             type="button"
             className={estilos.minimizar}
@@ -159,15 +155,16 @@ export function Asistente() {
           <button type="button" className={estilos.cerrar} onClick={() => setAbierto(false)} aria-label="Cerrar">
             ✕
           </button>
+          </>}
         </div>
       </header>
 
       <div ref={lista} className={estilos.mensajes} aria-live="polite">
-        {mensajes.length === 0 ? (
+        {destino && !mensajes.length ? <div className={estilos.vacio}>Escribí el mensaje para {destino.nombre}. Voy a corregirlo antes de enviarlo.</div> : mensajes.length === 0 ? (
           <div className={estilos.vacio}>
             <p className={estilos.vacioTexto}>
-              Preguntá por paquetes, casos, métricas, reportes de seguimiento o repartidores en ruta. Solo
-              consulta: no modifica nada.
+              Consultá paquetes, casos y rutas o pedime un envío por WhatsApp.
+              <br />Ejemplo: «Enviar a tienda #123: ¿Ya tienen listos los paquetes?»
             </p>
             <ul className={estilos.sugerencias}>
               {SUGERENCIAS.map((sugerencia) => (
@@ -193,11 +190,15 @@ export function Asistente() {
         )}
         {pensando ? (
           <div className={`${estilos.burbuja} ${estilos.respuesta} ${estilos.pensando}`} role="status">
-            <Girando /> Consultando el tablero…
+            <Girando /> Procesando tu solicitud…
           </div>
         ) : null}
       </div>
 
+      {destino && <div className={estilos.destino}>
+        <strong>{destino.tipo === "driver" ? "Driver" : "Tienda"} · {destino.nombre} #{destino.id}</strong>
+        <button type="button" onClick={()=>setGrupo(null)}>Quitar</button>
+      </div>}
       <form
         className={estilos.formulario}
         onSubmit={(evento) => {
@@ -209,23 +210,27 @@ export function Asistente() {
           ref={campo}
           className={estilos.entrada}
           rows={2}
-          placeholder="Escribí tu pregunta…"
+          placeholder={destino ? "Escribí el mensaje para el grupo…" : "Escribí una consulta o una orden…"}
           value={borrador}
           onChange={(evento) => setBorrador(evento.target.value)}
           onKeyDown={alTeclear}
-          maxLength={2000}
+          maxLength={destino ? 1950 : 2000}
           aria-label="Pregunta"
         />
         <button type="submit" className={estilos.enviar} disabled={pensando || !borrador.trim()}>
-          Enviar
+          {destino ? "Corregir y enviar" : "Enviar"}
         </button>
       </form>
       <p className={estilos.pie}>
-        En prueba (beta): las respuestas las arma un modelo de IA con datos del tablero. Verificá lo importante antes de
-        actuar.
+        Los mensajes a grupos se corrigen y se envían directamente. Verificá el destinatario antes de enviar.
       </p>
     </section>
   );
+  if (!pagina) return panel;
+  return <div className={estilos.espacio}>
+    {panel}
+    <GruposAgente ocupado={pensando} elegir={g=>{setGrupo(g);campo.current?.focus();}} />
+  </div>;
 }
 
 /**

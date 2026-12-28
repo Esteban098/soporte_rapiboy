@@ -391,3 +391,69 @@
     animation: none;
   }
 }
+
+.nombreAgente {
+  font: 650 24px/1.2 var(--heading);
+  margin: 0 0 14px;
+}
+
+.espacio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 26vw, 370px);
+  gap: 16px;
+  height: max(500px, calc(100dvh - 185px));
+}
+
+.amplio, .grupos {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  box-shadow: var(--glass-shadow);
+  border-radius: var(--radio);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.amplio .cabecera { padding: 16px 20px; }
+.amplio .titulo, .grupos h2 { font: 650 16px/1.2 var(--heading); margin: 0; }
+.amplio .mensajes { padding: clamp(14px, 2vw, 32px); gap: 14px; }
+.amplio .vacio { margin: auto; width: min(100%, 640px); }
+.amplio .vacioTexto { font-size: 15px; margin-bottom: 20px; }
+.amplio .sugerencias { grid-template-columns: repeat(auto-fit, minmax(min(100%,220px), 1fr)); gap: 10px; }
+.amplio .sugerencia { font-size: 13px; padding: 16px; height: 100%; }
+.amplio .burbuja { font-size: 14px; max-width: min(90%, 720px); }
+.amplio .formulario { padding-top: 16px; }
+.amplio .pie { padding-bottom: 16px; }
+.grupos { padding: 18px; gap: 12px; }
+.grupos p, .contactos { margin: 0; font-size: 13px; color: var(--muted); }
+.tipos { display: flex; background: var(--surface-2); padding: 4px; border-radius: 30px; }
+.tipos button, .contactos button, .destino button {
+  cursor: pointer; border: 0; color: var(--ink); background: transparent; font: 500 13px var(--sans);
+}
+.tipos button { padding: 8px; flex: 1; border-radius: 30px; }
+.tipos button[aria-pressed="true"] { background: var(--accent); color: var(--on-primary); }
+.contactos { overflow-y: auto; min-height: 0; }
+.contactos button {
+  display: grid; width: 100%; align-items: center; grid-template-columns: 32px 1fr auto;
+  text-align: left; padding: 8px 5px; gap: 9px; border-radius: var(--radio-2);
+}
+.contactos button:hover { background: var(--surface-2); }
+.contactos strong { font-weight: 550; overflow-wrap: anywhere; }
+.contactos small { color: var(--muted); }
+.contactos span {
+  display: grid; place-items: center; aspect-ratio: 1; background: var(--accent-soft);
+  color: var(--on-primary-container); border-radius: 50%; font-size: 11px;
+}
+.destino {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px 18px; background: var(--accent-soft); font-size: 13px; overflow-wrap: anywhere;
+}
+.destino button { text-decoration: underline; }
+@media (max-width: 820px) {
+  .espacio { display: flex; flex-direction: column; height: auto; }
+  .grupos { order: -1; height: 265px; padding: 12px; gap: 6px; }
+  .amplio { height: max(465px, 70dvh); }
+  .amplio .formulario { grid-template-columns: 1fr; }
+}

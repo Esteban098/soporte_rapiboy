@@ -6,16 +6,27 @@ import { responder } from "./asistente-chat";
 import { ejecutarHerramienta } from "./asistente-datos";
 import { llegoAlTope, registrarUso } from "./asistente-uso";
 import { TOPE_DIARIO_ASISTENTE } from "./config";
+import { enviarGrupo, ordenGrupo } from "./mensaje-grupo";
 import { ordenReclamo, reclamarEntrega } from "./reclamo-driver";
 import type { Operador } from "./sesion";
 
 /** Respuesta común para el chat web y la extensión vinculada. */
 export async function responderPedidoAsistente(pedido: Request, operador: Operador) {
   const cuerpo = (await pedido.json().catch(() => null)) as { mensajes?: unknown } | null;
+  const final = Array.isArray(cuerpo?.mensajes) ? cuerpo.mensajes.at(-1) : null;
+  if (typeof final?.texto === "string" && final.texto.trim().length > 2000) {
+    return Response.json({ok:false,error:"El mensaje supera los 2000 caracteres. No envié nada."},{status:400});
+  }
   const historial = validarHistorial(cuerpo?.mensajes);
   if (!historial) return Response.json({ ok: false, error: "Falta la pregunta." }, { status: 400 });
 
   const ultimo = historial.at(-1)!.texto;
+  const orden = ordenGrupo(ultimo);
+  if (orden) {
+    if (await llegoAlTope(operador.email)) return Response.json({ok:false,error:"Llegaste al límite diario. No envié nada."},{status:429});
+    const texto = await enviarGrupo(orden, operador);
+    return Response.json({ok:true,texto,herramientas:["mensaje_grupo"]});
+  }
   const idReclamo = ordenReclamo(ultimo);
   if (idReclamo) {
     const texto = await reclamarEntrega(idReclamo, operador, () => revalidateTag("seguimiento", { expire: 0 }));

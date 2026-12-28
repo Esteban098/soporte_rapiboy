@@ -53,7 +53,7 @@ export function Shell({
           </Link>
 
           <div className={estilos.railCuerpo}>
-            {SECCIONES_PRINCIPALES.filter((entrada) => entrada.href !== "/perfiles" && puedeVerRuta(rol, entrada.href)).map((entrada) => (
+            {SECCIONES_PRINCIPALES.filter((entrada) => entrada.href !== "/perfiles" && (entrada.href !== "/agente" || conSeguimiento) && puedeVerRuta(rol, entrada.href)).map((entrada) => (
               <ul key={entrada.href} className={`${estilos.railLista} ${estilos.railSuelta}`}>
                 <li><Enlace seccion={entrada} esAdmin={esAdmin} /></li>
               </ul>
@@ -84,15 +84,12 @@ export function Shell({
           <SelectorTema />
         </header>
 
-        <main className={estilos.main}><NavegacionHorizontal rol={rol} />{children}</main>
+        <main className={estilos.main}><NavegacionHorizontal rol={rol} />{children}{conSeguimiento ? <Asistente /> : null}</main>
 
         {/* Se carga en todas las pantallas del tablero: reportar algo casi
             nunca pasa estando parado en la pantalla de reportes. Solo con la
             base activa, porque es lo único que sabe guardar un reporte. */}
         {conSeguimiento ? <SeguimientoWidget /> : null}
-        {/* El asistente consulta lo mismo que ven admin y operador; al
-            comercial no le corresponde, igual que Seguimiento. */}
-        {conSeguimiento ? <Asistente /> : null}
         {conSeguimiento ? <AlertasEvidencia /> : null}
       </div>
     </div>

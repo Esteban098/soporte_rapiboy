@@ -1,6 +1,7 @@
 /** Solo presentación: destinos, etiquetas y permisos viven en navegacion.ts. */
 export function IconoSeccion({ ruta }: { ruta: string }) {
   const trazos: Record<string, string> = {
+    "/agente": "M10 3 12.4 10 19 12.5 12.4 15 10 22 7.6 15 1 12.5 7.6 10Z M19 2v6m-3-3h6",
     "/": "m3 10 9-7 9 7v11h-6v-7H9v7H3z",
     "/siniestrados": "m12 3 10 18H2z M12 9v5m0 3v1",
     "/seguimiento": "m12 3 9 5v9l-9 5-9-5V8z M3 8l9 5 9-5m-9 5v9m-5-17 9 5",

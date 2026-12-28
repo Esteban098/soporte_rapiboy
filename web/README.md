@@ -1251,6 +1251,19 @@ El panel se puede **minimizar** desde el encabezado para liberar espacio y
 volver a expandirlo sin perder los mensajes; el botón de cerrar lo oculta por
 completo.
 
+**Agente y mensajes de WhatsApp.** Abrí **Agente** desde el menú o desde
+el encabezado de la pestaña. Buscá un driver o tienda por nombre o ID.
+Al seleccionar el grupo, el botón **Corregir y enviar** (o Enter) manda
+el texto corregido directamente, sin una segunda confirmación. Para volver
+a consultar sin enviar, quitá el destinatario.
+
+En el chat también podés escribir `Enviar a tienda #123: ¿Ya tienen los paquetes?`
+o `Mandale al driver José Pérez que confirme la entrega del 12345678`.
+Usá el ID del directorio o el nombre exacto. Si el nombre es ambiguo, elegí
+el grupo en el buscador. La IA solo recibe el borrador para corregirlo.
+Si no se puede corregir o se alteran números o enlaces, no se envía.
+Ver [configuración del flujo 24](../n8n/mensaje-grupo.md).
+
 **Reclamos de no recibido.** En el panel y en la extensión, un administrador
 u operador puede escribir `33916761 reclamo no recibido preguntar driver`
 con el ID del viaje. Esta orden **envía directamente** el reclamo con la foto,

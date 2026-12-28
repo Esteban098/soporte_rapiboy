@@ -125,6 +125,7 @@ export function familiaDeRuta(ruta: string): FamiliaNavegacion | undefined {
 }
 
 export const SECCIONES_PRINCIPALES: SeccionPrincipal[] = [
+  { href: "/agente", etiqueta: "Agente", destacado: true },
   ...FAMILIAS_NAVEGACION.map((familia) => ({
     href: familia.principal.href,
     etiqueta: familia.etiqueta,
