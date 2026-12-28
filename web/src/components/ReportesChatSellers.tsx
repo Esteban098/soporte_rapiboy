@@ -3,6 +3,9 @@
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ReporteChats } from "@/lib/chat-sellers";
 import estilos from "./chat-admin.module.css";
+import { PuntoDetalle } from "./charts/PuntoDetalle";
+import { Pista } from "./charts/Tooltip";
+import type { SerieChat } from "@/lib/detalle-reporte-chats";
 import { Kpi } from "./Card";
 
 function duracion(segundos: number | null): string {
@@ -13,7 +16,12 @@ function duracion(segundos: number | null): string {
   return `${horas} h ${Math.round((segundos % 3600) / 60)} min`;
 }
 
-export function ReportesChatSellers({ reporte }: { reporte: ReporteChats }) {
+export function ReportesChatSellers({ reporte, desde, hasta, usuario }: { reporte: ReporteChats; desde: string; hasta: string; usuario: string | null }) {
+  function abrir(serie: SerieChat, hora: number) {
+    const params = new URLSearchParams({ desde, hasta, serie, hora: String(hora) });
+    if (usuario) params.set("usuario", usuario);
+    window.open(`/chats-sellers/reportes?${params}`, "_blank", "noopener,noreferrer");
+  }
   const horas = reporte.horas.map((fila) => ({ ...fila, etiqueta: `${String(fila.hora).padStart(2, "0")}:00` }));
   const kpis = [
     ["Chats creados", reporte.creados],
@@ -47,19 +55,21 @@ export function ReportesChatSellers({ reporte }: { reporte: ReporteChats }) {
       {tiempos.map(([etiqueta, valor]) => <article className={estilos.tiempo} key={etiqueta}><span>{etiqueta}</span><strong>{duracion(valor)}</strong></article>)}
     </section>
     <section className={estilos.graficos}>
-      <Grafico titulo="Chats creados y contactos nuevos" datos={horas} lineas={[{ clave: "creados", nombre: "Chats", color: "var(--chart-primary)" }, { clave: "contactos", nombre: "Contactos", color: "var(--chart-secondary)" }]} />
-      <Grafico titulo="Chats cerrados" datos={horas} lineas={[{ clave: "cerrados", nombre: "Cerrados", color: "var(--chart-tertiary)" }]} />
+      <Grafico abrir={abrir} titulo="Chats creados y contactos nuevos" datos={horas} lineas={[{ clave: "creados", nombre: "Chats", color: "var(--chart-primary)" }, { clave: "contactos", nombre: "Contactos", color: "var(--chart-secondary)" }]} />
+      <Grafico abrir={abrir} titulo="Chats cerrados" datos={horas} lineas={[{ clave: "cerrados", nombre: "Cerrados", color: "var(--chart-tertiary)" }]} />
     </section>
   </>;
 }
 
-function Grafico({ titulo, datos, lineas }: {
+function Grafico({ titulo, datos, lineas, abrir }: {
   titulo: string;
   datos: (ReporteChats["horas"][number] & { etiqueta: string })[];
-  lineas: { clave: "creados" | "cerrados" | "contactos"; nombre: string; color: string }[];
+  abrir: (serie: SerieChat, hora: number) => void;
+  lineas: { clave: SerieChat; nombre: string; color: string }[];
 }) {
   return <article className={estilos.grafico}>
     <h2>{titulo}</h2>
+    <Pista que="un punto" />
     <ResponsiveContainer width="100%" height={260}>
       <LineChart data={datos} margin={{ top: 8, right: 12, bottom: 4, left: -18 }}>
         <CartesianGrid stroke="var(--grid)" vertical={false} />
@@ -67,7 +77,15 @@ function Grafico({ titulo, datos, lineas }: {
         <YAxis allowDecimals={false} tick={{ fill: "var(--ink-2)", fontSize: 10 }} tickLine={false} axisLine={false} />
         <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--rule)", borderRadius: 10 }} />
         <Legend />
-        {lineas.map((linea) => <Line key={linea.clave} type="monotone" dataKey={linea.clave} name={linea.nombre} stroke={linea.color} strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} />)}
+        {lineas.map((linea) => (
+          <Line key={linea.clave} type="monotone" dataKey={linea.clave} name={linea.nombre}
+            stroke={linea.color} strokeWidth={2.5} activeDot={false}
+            dot={({ cx, cy, payload, index }) => (
+              <PuntoDetalle key={index} cx={cx} cy={cy} color={linea.color}
+                etiqueta={`${linea.nombre} · ${payload.etiqueta} · ${payload[linea.clave]}`}
+                abrir={() => abrir(linea.clave, payload.hora)} />
+            )} />
+        ))}
       </LineChart>
     </ResponsiveContainer>
   </article>;

@@ -1365,3 +1365,18 @@
 .pestanas { background: var(--glass); border-color: var(--glass-edge); box-shadow: var(--glass-shadow); }
 .pestanaActiva { background: var(--lime); color: var(--on-tint); }
 .panel, .mapaCaja { border-radius: var(--radio); }
+
+:is(button.barraFila, button.columna, button.horaColumna) {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-family: inherit;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+:is(button.barraFila, button.columna, button.horaColumna):hover {
+  background-color: var(--accent-soft);
+}
+.calorCelda[role="button"] { cursor: pointer; }
+.calorCelda[role="button"]:hover, .calorCelda[role="button"]:focus-visible { stroke: var(--ink); stroke-width: 2; }

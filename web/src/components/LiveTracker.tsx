@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   colorDeDriver,
   demorasPorZona,
-  entregadosPorHora,
+  agruparEntregasPorHora,
   enlaceAlOperador,
   estadoDemoraDriver,
   estadoOperativoIgual,
@@ -31,6 +31,9 @@ import { ControlLluvia, useLluvia } from "./Lluvia";
 import { AtribucionTomTom, ControlesTomTom, useCiclo } from "./Trafico";
 import { REFRESCO_TRAFICO_MS } from "@/lib/trafico";
 import { NombreTienda } from "./ColorTiendas";
+import { abrirDetalle } from "@/lib/detalle";
+import type { Columna } from "./Tabla";
+import { Pista } from "./charts/Tooltip";
 import { Kpi } from "./Card";
 import { caminos, proyectar } from "@/lib/cobertura";
 import { horaArgentina } from "@/lib/formato";
@@ -191,7 +194,7 @@ export function LiveTracker({
   }, []);
 
   const horas = useMemo(
-    () => entregadosPorHora((elegidos.length > 0 ? elegidos : datos.drivers).flatMap((d) => d.paquetes)),
+    () => agruparEntregasPorHora((elegidos.length > 0 ? elegidos : datos.drivers).flatMap((d) => d.paquetes.map(p => ({ ...p, nombre_motoboy: d.nombre })))),
     [datos.drivers, elegidos],
   );
 
@@ -762,14 +765,14 @@ function EstadisticasTracker({
    * las zonas correctas. Un destino fuera de la ventana no entra, en vez de
    * estirar la grilla y correrla respecto del fondo.
    */
-  const conteo = new Array<number>(64).fill(0);
+  const conteo = Array.from({ length: 64 }, () => [] as PaqueteEstadisticaCerrada[]);
   for (const p of entregados) {
     if (p.latitud_destino == null || p.longitud_destino == null) continue;
     const { x, y } = proyectar({ lon: p.longitud_destino, lat: p.latitud_destino });
     if (x < 0 || x >= ventana.ancho || y < 0 || y >= ventana.alto) continue;
-    conteo[Math.floor((y / ventana.alto) * 8) * 8 + Math.floor((x / ventana.ancho) * 8)] += 1;
+    conteo[Math.floor((y / ventana.alto) * 8) * 8 + Math.floor((x / ventana.ancho) * 8)].push(p);
   }
-  const celdas = conteo.map((cantidad, indice) => ({ cantidad, x: indice % 8, y: Math.floor(indice / 8) }));
+  const celdas = conteo.map((filas, indice) => ({ filas, cantidad: filas.length, x: indice % 8, y: Math.floor(indice / 8) }));
   const maxCelda = Math.max(1, ...celdas.map((c) => c.cantidad));
   const cambiarOrden = (columna: string) => {
     if (ordenColumna === columna) setAscendente((valor) => !valor);
@@ -784,7 +787,7 @@ function EstadisticasTracker({
   const visibleDrivers = mostrarTodo ? porDriver : porDriver.slice(0, 8);
   const visibleZonas = mostrarTodo ? zonasOrdenadas : zonasOrdenadas.slice(0, 8);
   const maxEntregasDriver = Math.max(1, ...porDriver.map((fila) => fila.entregas));
-  const entregasHora = entregadosPorHora(entregados);
+  const entregasHora = agruparEntregasPorHora(entregados);
   const maxEntregasHora = Math.max(1, ...entregasHora.map((fila) => fila.cantidad));
 
   return (
@@ -804,9 +807,10 @@ function EstadisticasTracker({
         <Kpi etiqueta="Drivers" valor={String(porDriver.length)} />
         <Kpi etiqueta="Tasa global" valor={`${paquetes.length ? Math.round((entregados.length / paquetes.length) * 100) : 0}%`} />
       </div>
+      <Pista que="una barra o zona del mapa" />
       <div className={estilos.graficosGrid}>
-        <div className={estilos.grafico}><h2>Entregas por driver</h2><div className={estilos.barras}>{porDriver.slice(0, 8).map((fila) => <div className={estilos.barraFila} key={fila.driver.id}><span>{fila.driver.nombre}</span><i style={{ width: `${(fila.entregas / maxEntregasDriver) * 100}%` }} /><b>{fila.entregas}</b></div>)}</div></div>
-        <div className={estilos.grafico}><h2>Entregas por hora</h2><div className={estilos.columnas}>{entregasHora.map((fila) => <div className={estilos.columna} key={fila.hora} title={`${fila.hora}:00 · ${fila.cantidad} entregas`}><i style={{ height: `${(fila.cantidad / maxEntregasHora) * 100}%` }} /><small>{fila.hora}</small></div>)}</div></div>
+        <div className={estilos.grafico}><h2>Entregas por driver</h2><div className={estilos.barras}>{porDriver.slice(0, 8).map((fila) => <button type="button" className={estilos.barraFila} key={fila.driver.id} onClick={() => abrirEntregas(fila.driver.nombre, fila.driver.paquetes.filter(p => p.clasificacion === "VISITADO_ENTREGADO"), entregados.length)}><span>{fila.driver.nombre}</span><i style={{ width: `${(fila.entregas / maxEntregasDriver) * 100}%` }} /><b>{fila.entregas}</b></button>)}</div></div>
+        <div className={estilos.grafico}><h2>Entregas por hora</h2><div className={estilos.columnas}>{entregasHora.map((fila) => <button type="button" className={estilos.columna} key={fila.hora} onClick={() => abrirEntregas(rotuloHora(fila.hora), fila.filas, entregados.length)} title={`${fila.hora}:00 · ${fila.cantidad} entregas`}><i style={{ height: `${(fila.cantidad / maxEntregasHora) * 100}%` }} /><small>{fila.hora}</small></button>)}</div></div>
       </div>
       <div className={estilos.tablaBloque}>
         <h2>Entregas por driver</h2>
@@ -815,7 +819,17 @@ function EstadisticasTracker({
       </div>
       <div className={estilos.estadisticasGrid}>
         <div className={estilos.tablaBloque}><h2>Zonas más lentas</h2><p className={estilos.subtituloEstadisticas}>Demora promedio desde el inicio del horario programado hasta la visita o entrega.</p><div className={estilos.tablaScroll}><table><thead><tr><th><button type="button" className={estilos.encabezadoOrden} onClick={() => cambiarOrdenZona("zona")}>Zona {iconoOrdenZona("zona")}</button></th><th><button type="button" className={estilos.encabezadoOrden} onClick={() => cambiarOrdenZona("cantidad")}>Entregas {iconoOrdenZona("cantidad")}</button></th><th><button type="button" className={estilos.encabezadoOrden} onClick={() => cambiarOrdenZona("promedio")}>Demora promedio {iconoOrdenZona("promedio")}</button></th></tr></thead><tbody>{visibleZonas.map((fila) => <tr key={fila.zona}><td>{fila.zona}</td><td>{fila.cantidad}</td><td>{fila.promedioMinutos == null ? "Sin datos de horario" : duracion(fila.promedioMinutos * 60)}</td></tr>)}</tbody></table></div>{zonasOrdenadas.length > 8 ? <button type="button" className={estilos.mostrarTodo} onClick={() => setMostrarTodo((valor) => !valor)}>{mostrarTodo ? "Mostrar menos" : "Mostrar todo"}</button> : null}</div>
-        <div className={estilos.tablaBloque}><h2>Mapa de calor de entregas</h2><svg className={estilos.calorMapa} viewBox={`0 0 ${ventana.ancho} ${ventana.alto}`} role="img" aria-label="Mapa de calor de entregas sobre cobertura"><g className={estilos.calorCobertura}>{caminos().map((poligono) => <path key={poligono.clave} d={poligono.d} />)}</g>{celdas.map((celda) => <rect key={`${celda.x}-${celda.y}`} x={(celda.x / 8) * ventana.ancho} y={(celda.y / 8) * ventana.alto} width={ventana.ancho / 8} height={ventana.alto / 8} className={estilos.calorCelda} style={{ opacity: celda.cantidad ? 0.18 + (celda.cantidad / maxCelda) * 0.82 : 0.04 }} />)}</svg><p className={estilos.ayuda}>Concentración de destinos entregados sobre las zonas de cobertura.</p></div>
+        <div className={estilos.tablaBloque}><h2>Mapa de calor de entregas</h2><svg className={estilos.calorMapa} viewBox={`0 0 ${ventana.ancho} ${ventana.alto}`} role="group" aria-label="Mapa de calor de entregas sobre cobertura"><g className={estilos.calorCobertura}>{caminos().map((poligono) => <path key={poligono.clave} d={poligono.d} />)}</g>{celdas.map((celda) => <rect key={`${celda.x}-${celda.y}`} x={(celda.x / 8) * ventana.ancho} y={(celda.y / 8) * ventana.alto} width={ventana.ancho / 8} height={ventana.alto / 8} className={estilos.calorCelda}
+          role={celda.cantidad ? "button" : undefined}
+          tabIndex={celda.cantidad ? 0 : undefined}
+          aria-label={celda.cantidad ? `${celda.cantidad} entregas en la zona ${celda.x + 1}, ${celda.y + 1}` : undefined}
+          onClick={celda.cantidad ? () => abrirEntregas(`Zona ${celda.x + 1}, ${celda.y + 1}`, celda.filas, entregados.length) : undefined}
+          onKeyDown={(e) => {
+            if (celda.cantidad && (e.key === "Enter" || e.key === " ")) {
+              e.preventDefault();
+              abrirEntregas(`Zona ${celda.x + 1}, ${celda.y + 1}`, celda.filas, entregados.length);
+            }
+          }} style={{ opacity: celda.cantidad ? 0.18 + (celda.cantidad / maxCelda) * 0.82 : 0.04 }} />)}</svg><p className={estilos.ayuda}>Concentración de destinos entregados sobre las zonas de cobertura.</p></div>
       </div>
     </section>
   );
@@ -937,11 +951,38 @@ function AlertaDemora({
   );
 }
 
+type EntregaDetalle = Pick<PaqueteEstadisticaCerrada, "id_viaje" | "poligono" | "fecha_visita" | "fecha_cambio_estado"> &
+  { nombre_motoboy?: string; tienda?: string | null };
+
+const columnasEntregas: Columna[] = [
+  { clave: "viaje", titulo: "Viaje", tipo: "viaje" },
+  { clave: "driver", titulo: "Repartidor" },
+  { clave: "tienda", titulo: "Tienda", tipo: "tienda" },
+  { clave: "poligono", titulo: "Polígono" },
+  { clave: "hora", titulo: "Hora de entrega (México)" },
+];
+
+const rotuloHora = (hora: number) => `${String(hora).padStart(2, "0")}:00–${String(hora).padStart(2, "0")}:59`;
+
+function abrirEntregas(contexto: string, paquetes: EntregaDetalle[], totalUniverso: number) {
+  const formato = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", dateStyle: "short", timeStyle: "short" });
+  abrirDetalle({
+    titulo: "Live Tracker · Entregas",
+    contexto,
+    columnas: columnasEntregas,
+    totalUniverso,
+    filas: paquetes.map((p) => {
+      const fecha = Date.parse(p.fecha_visita ?? p.fecha_cambio_estado ?? "");
+      return { viaje: p.id_viaje, driver: p.nombre_motoboy ?? null, tienda: p.tienda ?? null, poligono: p.poligono, hora: Number.isFinite(fecha) ? formato.format(fecha) : null };
+    }),
+  });
+}
+
 function EntregasPorHora({
   horas,
   acotado,
 }: {
-  horas: { hora: number; cantidad: number }[];
+  horas: { hora: number; cantidad: number; filas: EntregaDetalle[] }[];
   acotado: boolean;
 }) {
   const maximo = Math.max(1, ...horas.map((h) => h.cantidad));
@@ -957,8 +998,8 @@ function EntregasPorHora({
         <strong>{total} entregados con horario</strong>
       </header>
       <div className={estilos.graficoHoras}>
-        {horas.map(({ hora, cantidad }) => (
-          <div
+        {horas.map(({ hora, cantidad, filas }) => (
+          <button type="button" onClick={() => abrirEntregas(rotuloHora(hora), filas, total)}
             key={hora}
             className={estilos.horaColumna}
             title={`${String(hora).padStart(2, "0")}:00 · ${cantidad} paquete${cantidad === 1 ? "" : "s"}`}
@@ -969,7 +1010,7 @@ function EntregasPorHora({
               style={{ height: `${cantidad === 0 ? 2 : Math.max(8, (cantidad / maximo) * 100)}%` }}
             />
             <span className={estilos.horaEtiqueta}>{hora % 3 === 0 ? `${hora}h` : ""}</span>
-          </div>
+          </button>
         ))}
       </div>
     </section>

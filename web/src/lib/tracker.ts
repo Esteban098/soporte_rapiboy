@@ -484,10 +484,9 @@ export type EntregasDeHora = { hora: number; cantidad: number };
  * estado. Los 24 casilleros salen siempre para que una hora con cero no
  * desaparezca del gráfico ni haga parecer que el día tuvo menos horas.
  */
-export function entregadosPorHora(
-  paquetes: Pick<PaqueteFila, "clasificacion" | "fecha_visita" | "fecha_cambio_estado">[],
-): EntregasDeHora[] {
-  const horas = Array.from({ length: 24 }, (_, hora) => ({ hora, cantidad: 0 }));
+type EntregaConHora = Pick<PaqueteFila, "clasificacion" | "fecha_visita" | "fecha_cambio_estado">;
+export function agruparEntregasPorHora<T extends EntregaConHora>(paquetes: T[]) {
+  const horas = Array.from({ length: 24 }, (_, hora) => ({ hora, filas: [] as T[] }));
   const formateador = new Intl.DateTimeFormat("en-US", {
     timeZone: ZONA_OPERACION,
     hour: "2-digit",
@@ -502,10 +501,10 @@ export function entregadosPorHora(
     if (!Number.isFinite(fecha.getTime())) continue;
     const parte = formateador.formatToParts(fecha).find((p) => p.type === "hour")?.value;
     const hora = Number(parte);
-    if (Number.isInteger(hora) && hora >= 0 && hora < 24) horas[hora].cantidad += 1;
+    if (Number.isInteger(hora) && hora >= 0 && hora < 24) horas[hora].filas.push(paquete);
   }
 
-  return horas;
+  return horas.map(({ hora, filas }) => ({ hora, filas, cantidad: filas.length }));
 }
 
 export type DemoraZona = {
@@ -1065,4 +1064,8 @@ export function proponerRuta(
     km: largoDeRuta(origen, secuencia),
     kmDeclarado: mismos ? largoDeRuta(origen, declarado) : null,
   };
+}
+
+export function entregadosPorHora(paquetes: EntregaConHora[]): EntregasDeHora[] {
+  return agruparEntregasPorHora(paquetes).map(({ hora, cantidad }) => ({ hora, cantidad }));
 }

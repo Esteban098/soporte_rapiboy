@@ -1405,6 +1405,12 @@ props entre medio: los dos llaman a `useVista` con el mismo `id`, y el estado
 vive en el store de preferencias, que avisa a sus suscriptores cuando algo
 cambia (`src/components/useVista.ts`).
 
+Al tocar una barra, un punto o un segmento, se abre otra pestaña con las
+filas de la serie seleccionada. Live Tracker también abre el detalle de las
+zonas del mapa de calor. Chat de Sellers mantiene el rango de fechas y el
+filtro de usuario. El detalle de Bodega consulta la jornada vigente y puede
+reflejar actualizaciones posteriores al gráfico.
+
 ## Límites conocidos
 
 - **Los rankings piden 30 casos como mínimo** (`MINIMO_CASOS` en

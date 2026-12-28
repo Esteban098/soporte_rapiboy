@@ -79,13 +79,24 @@ function visitaAntes21(fecha: string | null, dia: string, ahora: number) {
   const p = Object.fromEntries(relojMx.formatToParts(new Date(fecha!)).map((v) => [v.type, v.value]));
   return `${p.year}-${p.month}-${p.day}` === dia && Number(p.hour) < 21;
 }
+export function paquetesActivosBodega(paquetes: PaqueteBodega[]) {
+  return paquetes.filter((p) => p.activo_en_ruta && desenlaceDe(p.nombre_estado) !== "CANCELADO");
+}
+
+export function grupoEntregaBodega(paquete: PaqueteBodega) {
+  const estado = desenlaceDe(paquete.nombre_estado);
+  if (estado === "ENTREGADO") return "entregados";
+  if (estado === "NO_ENTREGADO") return "noEntregados";
+  return "pendientes";
+}
+
 export function calcularSlaBodega(paquetes: PaqueteBodega[], dia: string, ahora = Date.now()): SlaBodega {
   const cancelados = paquetes.filter((p) => desenlaceDe(p.nombre_estado) === "CANCELADO").length;
   const fueraDeRuta = paquetes.filter((p) => !p.activo_en_ruta && desenlaceDe(p.nombre_estado) !== "CANCELADO").length;
-  const activos = paquetes.filter((p) => p.activo_en_ruta && desenlaceDe(p.nombre_estado) !== "CANCELADO");
+  const activos = paquetesActivosBodega(paquetes);
   const total = activos.length;
-  const entregados = activos.filter((p) => desenlaceDe(p.nombre_estado) === "ENTREGADO").length;
-  const noEntregados = activos.filter((p) => desenlaceDe(p.nombre_estado) === "NO_ENTREGADO").length;
+  const entregados = activos.filter((p) => grupoEntregaBodega(p) === "entregados").length;
+  const noEntregados = activos.filter((p) => grupoEntregaBodega(p) === "noEntregados").length;
   const visitados = activos.filter(fueVisitado);
   const flex = activos.filter((p) => p.id_flex != null && String(p.id_flex).trim() !== "" && String(p.id_flex) !== "0");
   const retirados = activos.filter((p) => fueRetirado(p, ahora));

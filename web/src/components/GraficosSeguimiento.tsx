@@ -40,6 +40,10 @@ function agruparCierres(reportes: Seguimiento[], campo: "seller" | "driver" | "a
     .slice(0, 6);
 }
 
+export function abrirDetalleSeguimiento(contexto: string, filas: Seguimiento[], total: number) {
+    abrirDetalle({ titulo: "Seguimiento", contexto, columnas: columnasDetalle, totalUniverso: total,
+      filas: filas.map((r) => ({ id: r.id, viaje: r.casoId, idFlex: r.idFlex ?? null, referenciaExterna: r.referenciaExterna ?? null, estado: etapaDe(r), driver: r.driver, seller: r.seller, comentario: r.comentario, atendidoPor: nombreDePersona(r.atendidoPor) })) });
+  }
 /** Resumen visual de la cola visible: los cierres se miden por su responsable real. */
 export function GraficosSeguimiento({ reportes }: { reportes: Seguimiento[] }) {
   const etapas = ["abierto", "tomado", "cerrado"] as const;
@@ -53,10 +57,7 @@ export function GraficosSeguimiento({ reportes }: { reportes: Seguimiento[] }) {
   const porUsuario = agruparCierres(reportes, "atendidoPor");
   const porDriver = agruparCierres(reportes, "driver");
 
-  function abrir(contexto: string, filas: Seguimiento[]) {
-    abrirDetalle({ titulo: "Seguimiento", contexto, columnas: columnasDetalle, totalUniverso: reportes.length,
-      filas: filas.map((r) => ({ id: r.id, viaje: r.casoId, idFlex: r.idFlex ?? null, referenciaExterna: r.referenciaExterna ?? null, estado: etapaDe(r), driver: r.driver, seller: r.seller, comentario: r.comentario, atendidoPor: nombreDePersona(r.atendidoPor) })) });
-  }
+  const abrir = (contexto: string, filas: Seguimiento[]) => abrirDetalleSeguimiento(contexto, filas, reportes.length);
   const abrirCierres = (campo: "seller" | "driver" | "atendidoPor", nombre: string) => abrir(`Cerrados · ${nombre}`, reportes.filter((r) => r.estado === "cerrado" && nombreGrupo(r, campo) === nombre));
 
   return (

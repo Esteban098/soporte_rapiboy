@@ -24,3 +24,17 @@ test("el recorte llega a otra pestaña aun con la cuota compartida llena", t => 
     assert.deepEqual(leerDetalle(url.searchParams.get("d")!),datos);
   }
 });
+
+test("las horas del Tracker conservan los paquetes que forman cada barra", async () => {
+  const { agruparEntregasPorHora, entregadosPorHora } = await import("../src/lib/tracker");
+  const paquetes = [
+    { id: 101, clasificacion: "VISITADO_ENTREGADO", fecha_visita: "2026-12-28T15:30:00Z", fecha_cambio_estado: null },
+    { id: 102, clasificacion: "VISITADO_ENTREGADO", fecha_visita: null, fecha_cambio_estado: "2026-12-28T15:45:00Z" },
+    { id: 103, clasificacion: "VISITADO_NO_ENTREGADO", fecha_visita: "2026-12-28T15:45:00Z", fecha_cambio_estado: null },
+    { id: 104, clasificacion: "VISITADO_ENTREGADO", fecha_visita: "2026-12-28T16:00:00Z", fecha_cambio_estado: null },
+  ] as const;
+  const grupos = agruparEntregasPorHora([...paquetes]);
+  assert.deepEqual(grupos[9].filas.map(p => p.id), [101, 102]);
+  assert.deepEqual(grupos[10].filas.map(p => p.id), [104]);
+  assert.deepEqual(grupos.map(({ hora, cantidad }) => ({ hora, cantidad })), entregadosPorHora([...paquetes]));
+});

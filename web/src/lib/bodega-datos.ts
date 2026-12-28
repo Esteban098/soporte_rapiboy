@@ -2,7 +2,7 @@ import "server-only";
 import { TABLA_TRACKER_PAQUETES, TABLA_TRACKER_SYNC, VISTA_TRACKER_DRIVERS, TABLA_EVIDENCIAS_REVISION, BUCKET_EVIDENCIAS } from "./config";
 import { consultarTodo, consultarFresco, firmarArchivos, TablaFaltante } from "./supabase";
 import { coordenadaValida, desenlaceDe, diaDeOperacion } from "./tracker";
-import { armarBodega, type PaqueteBodega, type PosicionBodega, type SyncBodega, type DetalleDriverBodega, type DetallePaqueteBodega } from "./bodega";
+import { armarBodega, grupoEntregaBodega, paquetesActivosBodega, type PaqueteBodega, type PosicionBodega, type SyncBodega, type DetalleDriverBodega, type DetallePaqueteBodega } from "./bodega";
 
 export async function sincronizacionesBodega(dia: string) {
   const tipos = ["drivers", "paquetes"] as const;
@@ -69,10 +69,7 @@ export async function leerBodega(momento = new Date()) {
   // Bodega siempre muestra hoy en México, incluso antes de las 15:00.
   const dia = diaDeOperacion(momento);
   const [paquetes, posiciones, sincronizaciones] = await Promise.all([
-    consultarTodo<PaqueteBodega>(TABLA_TRACKER_PAQUETES, {
-      select: "id_viaje,id_motoboy,id_ruta,id_flex,nombre_estado,activo_en_ruta,visitado,fecha_visita,fecha_retirado,sincronizado_en",
-      fecha_ruta: `eq.${dia}`,
-    }, "id_viaje.asc"),
+    leerPaquetesJornada(dia),
     consultarTodo<PosicionBodega>(VISTA_TRACKER_DRIVERS, {
       select: "id_motoboy,nombre,apellido,latitud,longitud,fecha_ultima_posicion",
       activo: "is.true", fecha_operacion: `eq.${dia}`,
@@ -80,4 +77,21 @@ export async function leerBodega(momento = new Date()) {
     sincronizacionesBodega(dia),
   ]);
   return armarBodega(paquetes, posiciones, sincronizaciones, dia, momento);
+}
+
+
+function leerPaquetesJornada(dia: string) {
+  return consultarTodo<PaqueteBodega>(TABLA_TRACKER_PAQUETES, {
+      select: "id_viaje,id_motoboy,id_ruta,id_flex,nombre_estado,activo_en_ruta,visitado,fecha_visita,fecha_retirado,sincronizado_en",
+      fecha_ruta: `eq.${dia}`,
+    }, "id_viaje.asc");
+}
+
+export async function leerDetalleSlaBodega(grupo: string, momento = new Date()) {
+  const dia = diaDeOperacion(momento);
+  const paquetes = await leerPaquetesJornada(dia);
+  const unicos = [...new Map(paquetes.map(p => [p.id_viaje, p])).values()];
+  return paquetesActivosBodega(unicos).filter(p => grupoEntregaBodega(p) === grupo).map(p => ({
+    viaje: p.id_viaje, driver: p.id_motoboy, ruta: p.id_ruta, estado: p.nombre_estado,
+  }));
 }

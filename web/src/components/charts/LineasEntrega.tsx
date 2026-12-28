@@ -13,6 +13,7 @@ import type { FilaMes } from "@/lib/metricas";
 import { abrirDetalle, type Detalle } from "@/lib/detalle";
 import { mesCorto, numero, porcentaje } from "@/lib/formato";
 import { CajaTooltip, Leyenda, Pista } from "./Tooltip";
+import { PuntoDetalle } from "./PuntoDetalle";
 import estilos from "./chart.module.css";
 
 /**
@@ -28,29 +29,20 @@ import estilos from "./chart.module.css";
  * haya quedado el techo.
  */
 export function LineasEntrega({ datos, detalle }: { datos: FilaMes[]; detalle?: Detalle }) {
-  /*
-   * Acá el clic va sobre el mes entero y no sobre una de las dos líneas.
-   *
-   * Cada punto es una tasa —qué parte de ese grupo terminó entregada—, así que
-   * el recorte útil son los casos del mes con las dos poblaciones juntas y la
-   * columna que las separa: es lo que deja comparar, que es la pregunta del
-   * gráfico. Además, un punto de línea es un blanco de tres píxeles; el mes
-   * entero se acierta siempre.
-   */
-  function abrir(mes: string) {
+  function abrir(mes: string, grupo?: "Con datos" | "Sin datos") {
     if (!detalle) return;
     abrirDetalle({
       titulo: detalle.titulo,
-      contexto: `${mesCorto(mes)} · con datos contra sin datos`,
+      contexto: `${mesCorto(mes)} · ${grupo ?? "con datos contra sin datos"}`,
       columnas: detalle.columnas,
-      filas: detalle.filas.filter((fila) => fila.mesClave === mes),
+      filas: detalle.filas.filter((fila) => fila.mesClave === mes && (!grupo || fila.datosTienda === grupo)),
       totalUniverso: detalle.filas.length,
     });
   }
 
   return (
     <div className={`${estilos.wrap} ${detalle ? estilos.tocableTodo : ""}`}>
-      {detalle ? <Pista que="un mes" /> : null}
+      {detalle ? <Pista que="un punto o mes" /> : null}
       <ResponsiveContainer width="100%" height={260}>
         <LineChart
           data={datos}
@@ -104,7 +96,12 @@ export function LineasEntrega({ datos, detalle }: { datos: FilaMes[]; detalle?: 
             dataKey="tasaEntregaConDatos"
             stroke="var(--accent)"
             strokeWidth={2}
-            dot={{ r: 3, fill: "var(--accent)" }}
+            activeDot={detalle ? false : undefined}
+            dot={detalle ? ({ cx, cy, payload, index }) => (
+              <PuntoDetalle key={index} cx={cx} cy={cy} color="var(--accent)"
+                etiqueta={`${mesCorto(payload.mes)} · Con datos`}
+                abrir={() => abrir(payload.mes, "Con datos")} />
+            ) : { r: 3, fill: "var(--accent)" }}
           />
           <Line
             type="monotone"
@@ -112,7 +109,12 @@ export function LineasEntrega({ datos, detalle }: { datos: FilaMes[]; detalle?: 
             stroke="var(--serie-2)"
             strokeWidth={2}
             strokeDasharray="4 3"
-            dot={{ r: 3, fill: "var(--serie-2)" }}
+            activeDot={detalle ? false : undefined}
+            dot={detalle ? ({ cx, cy, payload, index }) => (
+              <PuntoDetalle key={index} cx={cx} cy={cy} color="var(--serie-2)"
+                etiqueta={`${mesCorto(payload.mes)} · Sin datos`}
+                abrir={() => abrir(payload.mes, "Sin datos")} />
+            ) : { r: 3, fill: "var(--serie-2)" }}
           />
         </LineChart>
       </ResponsiveContainer>

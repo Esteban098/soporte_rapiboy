@@ -22,8 +22,13 @@ export function ArcoDistribucion({ datos, total, unidad, etiquetaCantidad = "Cas
   const suma = datos.reduce((acumulado, dato) => acumulado + dato.valor, 0);
   if (!suma) return null;
 
+  const seleccionar = (entrada: unknown) => {
+    const dato = datoTocado<Tramo>(entrada);
+    if (dato?.nombre) onSeleccionar?.(dato.nombre);
+  };
+
   return (
-    <div className={estilos.marco} role="img" aria-label={`${numero(total)} ${unidad}. ${datos.map((dato) => `${dato.nombre}: ${numero(dato.valor)}`).join("; ")}`}>
+    <div className={estilos.marco} role={onSeleccionar ? "group" : "img"} aria-label={`${numero(total)} ${unidad}. ${datos.map((dato) => `${dato.nombre}: ${numero(dato.valor)}`).join("; ")}`}>
       <ResponsiveContainer width="100%" height={255}>
         <PieChart>
           <defs>
@@ -37,10 +42,7 @@ export function ArcoDistribucion({ datos, total, unidad, etiquetaCantidad = "Cas
             style={{ pointerEvents: "none" }} />
           <Pie data={datos} dataKey="valor" nameKey="nombre" cx="50%" cy="72%" startAngle={180} endAngle={0}
             innerRadius="66%" outerRadius="87%" paddingAngle={datos.length > 1 ? 2 : 0} cornerRadius={15} stroke="none" isAnimationActive={false}
-            style={{ cursor: onSeleccionar ? "pointer" : undefined }} onClick={(entrada: unknown) => {
-              const dato = datoTocado<Tramo>(entrada);
-              if (dato?.nombre) onSeleccionar?.(dato.nombre);
-            }}>
+            style={{ cursor: onSeleccionar ? "pointer" : undefined }} onClick={seleccionar}>
             {datos.map((dato) => <Cell key={dato.nombre} fill={dato.color} />)}
           </Pie>
           <Pie data={datos} dataKey="valor" nameKey="nombre" cx="50%" cy="72%" startAngle={180} endAngle={0}

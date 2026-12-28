@@ -160,3 +160,11 @@ button.estadoRuta { min-height: 38px; cursor: pointer; }
 @media (min-width: 700px) { .resumen { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 15px; } .metricas { grid-template-columns: 1fr; } .metricas > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top-width: 1px; border-left: 3px solid var(--tono); } .metricas dd { margin: 0; text-align: right; } }
 @media (max-width: 440px) { .pantalla { padding: 14px 12px 25px; } .cabecera h1 { font-size: 25px; } .cabecera { gap: 7px; } .controles { gap: 5px; } .controles > a { display: none; } .barra { gap: 7px; } .barra strong { font-size: 13px; } .enVivo { font-size: 10px; } .boton { padding: 10px 11px; font-size: 11px; } .hero { padding: 15px; } .principal strong { font-size: 46px; } .totales { gap: 14px; } .metricas { gap: 6px; } .metricas > div { padding: 9px 8px; } .metricas dt { font-size: 10px; } .metricas dd { font-size: 20px; } .metricas dd span { font-size: 10px; } .salida { grid-template-columns: 36px 1fr auto; padding: 13px; gap: 9px; } .salidaIcono { width: 36px; height: 36px; } .salidaTexto > strong { font-size: 16px; } .salidaAccion { font-size: 10px; } .salidaAccion svg { width: 14px; } .salidaTexto > span { font-size: 10px; } .driver summary { padding: 13px 11px 9px; gap: 8px; } .identidad strong { font-size: 12px; } .avatar { width: 30px; height: 34px; } .resultado b { font-size: 21px; } .filaEstado { padding: 0 11px 9px; gap: 5px; } .estadoRuta { font-size: 10px; gap: 4px; } .estadoRuta > span { font-size: 9px; } .modalCabecera { padding: 13px; } .modalCuerpo { padding: 12px; } .modalCabecera h2 { font-size: 21px; } .tabs button { padding: 8px 6px; gap: 5px; font-size: 10px; } .tabs svg { width: 16px; } }
 @media (prefers-reduced-motion: reduce) { .girando { animation: none; } }
+
+.progreso { height: 14px; }
+.progreso a { min-width: 0; flex-basis: 0; }
+.progreso a:hover { filter: brightness(1.15); }
+.progreso a:focus-visible { outline-offset: -2px; }
+.salida:has(+ .progresoSalidas) { margin-bottom: 5px; }
+.progresoSalidas { display: block; padding: 0 16px; margin-bottom: 24px; }
+.progresoSalidas progress { width: 100%; height: 10px; accent-color: var(--estado-retirado); cursor: pointer; }

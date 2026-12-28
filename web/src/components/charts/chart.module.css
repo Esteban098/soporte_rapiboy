@@ -108,3 +108,5 @@
   font-family: var(--sans);
   font-size: 10.5px;
 }
+
+.tocable :global(.recharts-label-list) { pointer-events: none; }

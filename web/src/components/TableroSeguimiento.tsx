@@ -7,7 +7,7 @@ import { EditorReporte } from "./EditorReporte";
 import { ComentariosSeguimiento } from "./ComentariosSeguimiento";
 import { EventosDetalleSeguimiento } from "./EventosDetalleSeguimiento";
 import { NombreTienda } from "./ColorTiendas";
-import { GraficosSeguimiento } from "./GraficosSeguimiento";
+import { abrirDetalleSeguimiento, GraficosSeguimiento } from "./GraficosSeguimiento";
 import { PasesSeguimiento } from "./PasesSeguimiento";
 import type { ContextoTurnos, ResumenActividad } from "@/lib/seguimiento-turnos-datos";
 import { enlaceViaje } from "@/lib/enlaces";
@@ -387,7 +387,7 @@ function VistaResumen({
     .slice(0, 6);
   return (
     <div className={estilos.resumenVista}>
-      <Resumen resumen={resumen} mios={mios} />
+      <Resumen resumen={resumen} mios={mios} reportes={reportes} />
       <div className={estilos.resumenColumnas}>
         <section className={estilos.actividadPanel}>
           <div className={estilos.panelCabeza}>
@@ -429,7 +429,11 @@ function CargaEquipo({ reportes }: { reportes: Seguimiento[] }) {
           {carga.map(([correo, cantidad]) => (
             <li key={correo}>
               <span><Avatar correo={correo} /> {nombreDePersona(correo)}</span>
-              <span className={estilos.cargaBarra}><i style={{ width: `${(cantidad / maximo) * 100}%` }} /></span>
+              <button type="button" className={estilos.cargaBarra}
+                aria-label={`Abrir los ${cantidad} casos de ${nombreDePersona(correo)}`}
+                onClick={() => abrirDetalleSeguimiento(`Tomados por ${nombreDePersona(correo)}`, tomados.filter(r => responsablesSeguimiento(r).includes(correo)), tomados.length)}>
+                <i style={{ width: `${(cantidad / maximo) * 100}%` }} />
+              </button>
               <strong>{numero(cantidad)}</strong>
             </li>
           ))}
@@ -547,9 +551,11 @@ function VistaTablero({ reportes, urls, yo, admin, ahora, pendiente, foco, mios,
 }
 
 function Resumen({
+  reportes,
   resumen,
   mios,
 }: {
+  reportes: Seguimiento[];
   resumen: ReturnType<typeof resumirSeguimientos>;
   mios: number | null;
 }) {
@@ -593,6 +599,7 @@ function Resumen({
       </dl>
       <Proporcion
         conteos={{ abierto: resumen.sinTomar, tomado: resumen.tomados, cerrado: resumen.cerrados }}
+        abrir={(etapa) => abrirDetalleSeguimiento(ETIQUETA_ETAPA[etapa], reportes.filter(r => etapaDe(r) === etapa), reportes.length)}
       />
     </section>
   );
@@ -601,19 +608,24 @@ function Resumen({
 /** Barra de proporción por etapa. Cada tramo lleva su conteo en el `title`. */
 function Proporcion({
   conteos,
+  abrir,
   className = "",
 }: {
   conteos: Record<EtapaSeguimiento, number>;
+  abrir: (etapa: EtapaSeguimiento) => void;
   className?: string;
 }) {
   const total = ETAPAS.reduce((suma, etapa) => suma + conteos[etapa], 0);
   if (total === 0) return null;
   return (
-    <div className={`${estilos.proporcion} ${className}`} aria-hidden="true">
+    <div className={`${estilos.proporcion} ${className}`} aria-label="Casos por etapa">
       {ETAPAS.map((etapa) =>
         conteos[etapa] > 0 ? (
-          <span
+          <button
+            type="button"
             key={etapa}
+            onClick={() => abrir(etapa)}
+            aria-label={`${ETIQUETA_ETAPA[etapa]}: ${conteos[etapa]}`}
             className={`${estilos.tramo} ${estilos[etapa]}`}
             style={{ flexGrow: conteos[etapa] }}
             title={`${ETIQUETA_ETAPA[etapa]}: ${conteos[etapa]}`}

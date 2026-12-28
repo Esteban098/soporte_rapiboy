@@ -87,14 +87,27 @@ export function PanelBodega({ inicial, ventana, claveTomTom, children }: {
     {aviso ? <p role="status" className={`${estilos.aviso} ${aviso.error ? estilos.avisoError : estilos.avisoOk}`}>{aviso.texto}</p> : null}
     {datos ? <>
       <section className={estilos.hero} aria-label="SLA global"><div className={estilos.principal}><div><small>SLA GLOBAL · ENTREGADOS</small><strong>{porcentaje(datos.global.entregados.porcentaje)}</strong><span>{datos.global.entregados.cantidad} de {datos.global.viajes} paquetes</span></div><div className={estilos.totales}><span><b>{datos.global.viajes}</b>Paquetes</span><span><b>{datos.drivers.length}</b>Repartidores</span></div></div>
-        <div className={estilos.progreso} aria-label={`${datos.global.entregados.cantidad} entregados, ${datos.global.noEntregados.cantidad} no entregados, ${datos.global.pendientes.cantidad} pendientes`}><i className={estilos.segmentoBien} style={{ flex: datos.global.entregados.cantidad }} /><i className={estilos.segmentoMal} style={{ flex: datos.global.noEntregados.cantidad }} /><i className={estilos.segmentoPendiente} style={{ flex: datos.global.pendientes.cantidad }} /></div>
+        <div className={estilos.progreso} aria-label="Paquetes por resultado">
+          {([
+            ["entregados", "Entregados", estilos.segmentoBien],
+            ["noEntregados", "No entregados", estilos.segmentoMal],
+            ["pendientes", "Pendientes", estilos.segmentoPendiente],
+          ] as const).filter(([grupo]) => datos.global[grupo].cantidad > 0).map(([grupo, nombre, clase]) => (
+            <a key={grupo} className={clase} style={{ flexGrow: datos.global[grupo].cantidad }}
+              href={`/bodega?detalle=${grupo}`} target="_blank" rel="noreferrer"
+              aria-label={`${nombre}: ${datos.global[grupo].cantidad}`} title={`${nombre} · Ver paquetes`} />
+          ))}
+        </div>
         <Resumen sla={datos.global} />
       </section>
 
       <button type="button" className={`${estilos.salida} ${todosEnRuta ? estilos.salidaCompleta : ""}`} onClick={() => setVista({ tipo: "salidas" })} aria-label="Ver estado de salida de todos los repartidores">
         <span className={estilos.salidaIcono}><Icono tipo={todosEnRuta ? "check" : "ruta"} /></span><span className={estilos.salidaTexto}><small>SALIDA DE BODEGA</small><strong>{todosEnRuta ? "Todos en ruta" : datos.salidos.total ? `${datos.salidos.cantidad} de ${datos.salidos.total} en ruta` : "Sin rutas asignadas"}</strong><span>{todosEnRuta ? "Todos sus paquetes están retirados" : `${datos.global.retirados.cantidad}/${datos.global.retirados.total} paquetes retirados`}</span></span><span className={estilos.salidaAccion}>Ver salidas<Icono tipo="flecha" /></span>
-        <progress value={datos.salidos.cantidad} max={datos.salidos.total || 1} aria-label="Repartidores en ruta" />
       </button>
+      <a className={estilos.progresoSalidas} href="/bodega?detalle=salidas" target="_blank" rel="noreferrer"
+        aria-label={`Abrir detalle de salidas · ${datos.salidos.cantidad} de ${datos.salidos.total} repartidores en ruta`}>
+        <progress value={datos.salidos.cantidad} max={datos.salidos.total || 1} aria-label="Repartidores en ruta" />
+      </a>
       {datos.sinDriver > 0 ? <p className={estilos.aviso}>{datos.sinDriver} paquetes sin repartidor. Cuentan en el SLA global.</p> : null}
 
       <div className={estilos.tituloLista}><h2>Repartidores</h2><span>{visibles.length} visibles</span></div>
@@ -105,6 +118,7 @@ export function PanelBodega({ inicial, ventana, claveTomTom, children }: {
       </details>)}{!visibles.length ? <p className={estilos.vacio}>{datos.drivers.length ? "No hay repartidores con ese filtro." : "Aún no hay rutas cargadas para hoy."}</p> : null}</section>
       <footer className={estilos.pie}><span>Paquetes: {marcaSync(datos, "paquetes", ahora)}</span><span>Posiciones: {marcaSync(datos, "drivers", ahora)}</span><details><summary>Cómo se calcula</summary><p>SLA = entregados / viajes activos. Cancelados y retirados de la ruta se excluyen. La salida se completa cuando todos sus paquetes tienen retiro observado, visita o entrega. No se inventa su hora de retiro. El corte de visitas es a las 21:00 de México, 00:00 ARG del día siguiente. Flex usa su propio total.</p><p>{datos.global.cancelados} cancelados · {datos.global.fueraDeRuta} fuera de ruta · {datos.global.sinRuta} sin ruta. {datos.global.sinHoraVisita ? `${datos.global.sinHoraVisita} visitas sin hora no cuentan antes de las 21 h.` : ""}</p></details></footer>
     </> : null}
+
     {vista?.tipo === "salidas" && datos ? <Ventana titulo="Salida de repartidores" subtitulo={`${datos.salidos.cantidad} de ${datos.salidos.total} en ruta`} cerrar={() => setVista(null)}><div className={estilos.listaSalidas}>{ordenarDriversBodega(datos.drivers, orden).map((d) => <button type="button" key={d.id} className={estilos.filaSalida} onClick={() => abrir(d.id)}><span><strong>{d.nombre}</strong><small>{d.sla.retirados.cantidad}/{d.sla.retirados.total} paquetes retirados</small></span><span className={`${estilos.estadoRuta} ${d.sla.salidaCompleta ? estilos.enRuta : estilos.porSalir}`}>{d.sla.salidaCompleta ? "En ruta" : "Por salir"}</span><Icono tipo="flecha" /></button>)}</div></Ventana> : null}
     {elegido && vista?.tipo === "driver" ? <DetalleRepartidor key={elegido.id} driver={elegido} tabInicial={vista.tab} ventana={ventana} claveTomTom={claveTomTom} ahora={ahora} actualizadoEn={datos!.leidoEn} cerrar={() => setVista(null)}>{children}</DetalleRepartidor> : null}
   </>;

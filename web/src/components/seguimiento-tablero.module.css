@@ -923,3 +923,10 @@
 .vista { border-radius: 8px; }
 .vistaActiva { background: var(--lime); color: var(--on-tint); }
 .vistaActiva::after { content: none; }
+
+button.cargaBarra, button.tramo {
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+button.tramo:focus-visible, button.cargaBarra:focus-visible { outline-offset: -2px; }
