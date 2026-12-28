@@ -8,6 +8,7 @@ import { llegoAlTope, registrarUso } from "./asistente-uso";
 import { TOPE_DIARIO_ASISTENTE } from "./config";
 import { enviarGrupo, ordenGrupo } from "./mensaje-grupo";
 import { ordenReclamo, reclamarEntrega } from "./reclamo-driver";
+import { asegurarSeguimientoAgente, ordenSeguimiento, pareceAlta } from "./seguimiento-agente";
 import type { Operador } from "./sesion";
 
 /** Respuesta común para el chat web y la extensión vinculada. */
@@ -26,6 +27,27 @@ export async function responderPedidoAsistente(pedido: Request, operador: Operad
     if (await llegoAlTope(operador.email)) return Response.json({ok:false,error:"Llegaste al límite diario. No envié nada."},{status:429});
     const texto = await enviarGrupo(orden, operador);
     return Response.json({ok:true,texto,herramientas:["mensaje_grupo"]});
+  }
+  const alta = ordenSeguimiento(ultimo);
+  if (alta) {
+    if (!["admin", "operador"].includes(operador.rol)) {
+      return Response.json({ ok: false, error: "Sin permiso." }, { status: 403 });
+    }
+    try {
+      const estado = await asegurarSeguimientoAgente(alta.id, operador.email, alta.comentario);
+      if (estado === "creado") revalidateTag("seguimiento", { expire: 0 });
+      const texto = {
+        creado: `Abrí el caso #${alta.id} en [Seguimiento](/seguimiento?vista=tablero) con tu comentario. No envié mensajes por WhatsApp.`,
+        existente: `El caso #${alta.id} ya está en [Seguimiento](/seguimiento?vista=tablero). No agregué el comentario ni modifiqué el caso.`,
+        invalido: `No pude verificar el viaje #${alta.id} en RapiboyData. No creé el caso.`,
+      }[estado];
+      return Response.json({ ok: true, texto, herramientas: ["alta_seguimiento"] });
+    } catch {
+      return Response.json({ ok: false, error: `No pude confirmar el alta de #${alta.id}. Revisá Seguimiento antes de reintentar.` }, { status: 502 });
+    }
+  }
+  if (pareceAlta.test(ultimo)) {
+    return Response.json({ ok: true, texto: "No creé ningún caso. Usá un solo ID y un comentario. Ejemplo: Cargar en Seguimiento 33916761: verificar la entrega.", herramientas: [] });
   }
   const idReclamo = ordenReclamo(ultimo);
   if (idReclamo) {

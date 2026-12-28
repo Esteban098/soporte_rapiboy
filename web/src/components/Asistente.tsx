@@ -167,6 +167,17 @@ export function Asistente() {
               <br />Ejemplo: «Enviar a tienda #123: ¿Ya tienen listos los paquetes?»
             </p>
             <ul className={estilos.sugerencias}>
+              <li>
+                <button type="button" className={estilos.sugerencia} disabled={!!borrador.trim()} onClick={() => {
+                  setBorrador("Cargar en Seguimiento ID: comentario");
+                  requestAnimationFrame(() => {
+                    campo.current?.focus();
+                    campo.current?.setSelectionRange(22, 24);
+                  });
+                }}>
+                  Crear caso en Seguimiento · ID y comentario
+                </button>
+              </li>
               {SUGERENCIAS.map((sugerencia) => (
                 <li key={sugerencia}>
                   <button type="button" className={estilos.sugerencia} onClick={() => void preguntar(sugerencia)}>

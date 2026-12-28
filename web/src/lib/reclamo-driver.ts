@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { historialViajeConfig } from "./config";
-import { asegurarSeguimientoReclamo } from "./seguimiento-reclamo";
+import { asegurarSeguimientoAgente } from "./seguimiento-agente";
 import type { Operador } from "./sesion";
 
 // Solo una orden completa del último mensaje. El modelo nunca elige el destino.
@@ -19,7 +19,7 @@ export async function reclamarEntrega(id: string, operador: Operador, alCrear?: 
   if (!["admin", "operador"].includes(operador.rol)) return "Tu perfil no permite enviar reclamos.";
   let estado;
   try {
-    estado = await asegurarSeguimientoReclamo(id, operador.email);
+    estado = await asegurarSeguimientoAgente(id, operador.email, `#${id} · Reclamo de no recibido. Consultar al driver por la entrega.`);
   } catch {
     return `No pude confirmar el caso #${id} en Seguimiento. No envié el reclamo.`;
   }

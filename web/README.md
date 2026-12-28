@@ -1264,6 +1264,15 @@ el grupo en el buscador. La IA solo recibe el borrador para corregirlo.
 Si no se puede corregir o se alteran números o enlaces, no se envía.
 Ver [configuración del flujo 24](../n8n/mensaje-grupo.md).
 
+**Crear un caso sin enviar WhatsApp.** En el Agente o en la extensión, escribí
+`Cargar en Seguimiento 33916761: La tienda solicita revisar la entrega.`
+También se acepta `33916761 La tienda solicita revisar la entrega. Cargar en Seguimiento`.
+El servidor valida el viaje y abre un caso con tu comentario y tu usuario.
+Completa driver y seller si están disponibles. Si ya existe un caso para
+ese ID, incluso cerrado, no agrega otro ni altera los comentarios existentes.
+La orden funciona sin usar créditos de IA. Quitá el grupo seleccionado antes
+de escribir una orden de Seguimiento.
+
 **Reclamos de no recibido.** En el panel y en la extensión, un administrador
 u operador puede escribir `33916761 reclamo no recibido preguntar driver`
 con el ID del viaje. Esta orden **envía directamente** el reclamo con la foto,
