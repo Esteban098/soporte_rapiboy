@@ -7,7 +7,7 @@ import { ejecutarHerramienta } from "./asistente-datos";
 import { llegoAlTope, registrarUso } from "./asistente-uso";
 import { TOPE_DIARIO_ASISTENTE } from "./config";
 import { enviarGrupo, ordenGrupo } from "./mensaje-grupo";
-import { ordenReclamo, reclamarEntrega } from "./reclamo-driver";
+import { ordenReclamo, reclamarEntrega, viajeDePosibleReclamo } from "./reclamo-driver";
 import { asegurarSeguimientoAgente, ordenSeguimiento, pareceAlta } from "./seguimiento-agente";
 import type { Operador } from "./sesion";
 
@@ -22,12 +22,6 @@ export async function responderPedidoAsistente(pedido: Request, operador: Operad
   if (!historial) return Response.json({ ok: false, error: "Falta la pregunta." }, { status: 400 });
 
   const ultimo = historial.at(-1)!.texto;
-  const orden = ordenGrupo(ultimo);
-  if (orden) {
-    if (await llegoAlTope(operador.email)) return Response.json({ok:false,error:"Llegaste al límite diario. No envié nada."},{status:429});
-    const texto = await enviarGrupo(orden, operador);
-    return Response.json({ok:true,texto,herramientas:["mensaje_grupo"]});
-  }
   const alta = ordenSeguimiento(ultimo);
   if (alta) {
     if (!["admin", "operador"].includes(operador.rol)) {
@@ -49,15 +43,27 @@ export async function responderPedidoAsistente(pedido: Request, operador: Operad
   if (pareceAlta.test(ultimo)) {
     return Response.json({ ok: true, texto: "No creé ningún caso. Usá un solo ID y un comentario. Ejemplo: Cargar en Seguimiento 33916761: verificar la entrega.", herramientas: [] });
   }
-  const idReclamo = ordenReclamo(ultimo);
+  let idReclamo = ordenReclamo(ultimo);
+  const posible = !idReclamo && viajeDePosibleReclamo(ultimo);
+  if (posible && ["admin", "operador"].includes(operador.rol)) {
+    if (await llegoAlTope(operador.email)) {
+      return Response.json({ ok: false, error: "Llegaste al límite diario de IA." }, { status: 429 });
+    }
+    const intencion = await responder([{ rol: "usuario", texto: ultimo }], operador.email, "intencion_reclamo");
+    if (intencion.uso) await registrarUso({ email: operador.email, ok: intencion.ok, ...intencion.uso });
+    if (!intencion.ok) return Response.json({ ok: false, error: intencion.error }, { status: intencion.status });
+    if (intencion.texto === "CONTACTAR") idReclamo = posible;
+  }
   if (idReclamo) {
     const texto = await reclamarEntrega(idReclamo, operador, () => revalidateTag("seguimiento", { expire: 0 }));
     return Response.json({ ok: true, texto, herramientas: ["reclamo_driver"] });
   }
-  if (/\breclamo\s+(?:de\s+)?no\s+recibido[,:.\s-]+preguntar/i.test(ultimo)) {
-    return Response.json({ ok: true, texto: "No envié nada. Usá «Reclamo de no recibido preguntar a driver ID» con un solo ID de viaje.", herramientas: [] });
+  const orden = ordenGrupo(ultimo);
+  if (orden && !posible) {
+    if (await llegoAlTope(operador.email)) return Response.json({ok:false,error:"Llegaste al límite diario. No envié nada."},{status:429});
+    const texto = await enviarGrupo(orden, operador);
+    return Response.json({ok:true,texto,herramientas:["mensaje_grupo"]});
   }
-
   if (!preguntaOperativaEnContexto(historial)) {
     return Response.json(
       { ok: false, error: "Solo puedo ayudar con la operación interna de Rapiboy y los datos de la plataforma." },

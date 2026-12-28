@@ -1273,14 +1273,18 @@ ese ID, incluso cerrado, no agrega otro ni altera los comentarios existentes.
 La orden funciona sin usar créditos de IA. Quitá el grupo seleccionado antes
 de escribir una orden de Seguimiento.
 
-**Reclamos de no recibido.** En el panel y en la extensión, un administrador
-u operador puede escribir `33916761 reclamo no recibido preguntar driver`
-con el ID del viaje. Esta orden **envía directamente** el reclamo con la foto,
-el domicilio, el polígono y la fecha al grupo operativo del driver. Escribir
-solo el ID abre la ficha del paquete.
+**Reclamos de no recibido.** En el panel o en la extensión, un administrador
+u operador puede pedir que se contacte al driver e incluir el ID del viaje.
+Por ejemplo, `¿Podés preguntarle al driver qué pasó con el paquete 33863372?
+El cliente dice que nunca lo recibió.` También se acepta
+`[33863372 reclamo de no recibido preguntar a driver]`.
 
-El servidor procesa la orden antes de consultar al modelo. Crea un caso
-abierto en Seguimiento si falta y conserva los casos existentes, incluso
+Una petición clara activa el flujo de WhatsApp con la foto, el domicilio,
+el polígono y la fecha de entrega. Para frases naturales, el modelo clasifica
+la intención y el servidor toma el ID del mensaje. Enviar solo el ID abre
+la ficha del paquete.
+
+El servidor crea un caso abierto en Seguimiento si falta y conserva los casos existentes, incluso
 cerrados. Si falla el envío, el caso permanece registrado. Ante un resultado
 incierto, revisá el grupo antes de reintentar. Ver la
 [configuración y las pruebas del flujo 23](../n8n/reclamo-driver.md).

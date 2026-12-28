@@ -27,7 +27,7 @@ export const metadata = { title: "Colectas · historial" };
 export default async function ColectasHistorial({
   searchParams,
 }: {
-  searchParams: Promise<{ dia?: string }>;
+  searchParams: Promise<{ dia?: string; vista?: string }>;
 }) {
   const [{ filas: colectas, sinTabla }, { filas: asignaciones }] = await Promise.all([
     cargarColectas(),
@@ -61,7 +61,10 @@ export default async function ColectasHistorial({
     );
   }
 
-  const pedido = (await searchParams).dia;
+  const { dia: pedido, vista } = await searchParams;
+  if (vista === "detalle" && (!pedido || !dias.includes(pedido))) {
+    return <Callout tono="warning" titulo="Día sin datos">La fecha seleccionada ya no está disponible en el historial.</Callout>;
+  }
   // Cualquier cosa que no sea un día con datos cae en el más reciente, en vez
   // de dejar la pantalla vacía sin explicar por qué.
   const dia = pedido && dias.includes(pedido) ? pedido : dias[0];
@@ -86,14 +89,6 @@ export default async function ColectasHistorial({
       ? (datos.paquetesColectados / datos.paquetesSolicitados) * 100
       : 0;
 
-  /*
-   * Las filas de todos los días de la ventana, no solo las del elegido.
-   *
-   * El gráfico muestra la serie entera, así que para poder abrir cualquier
-   * barra hace falta tener sus colectas. Las del día que se está mirando salen
-   * de filtrar este mismo arreglo: son las mismas referencias, así que no
-   * viajan dos veces al cliente.
-   */
   const COLUMNAS_COLECTA = [
     { clave: "fechaCorta", titulo: "Día", tipo: "texto" as const },
     { clave: "seller", titulo: "Comercio", tipo: "tienda" as const },
@@ -110,7 +105,7 @@ export default async function ColectasHistorial({
     { clave: "telefono", titulo: "Teléfono", tipo: "texto" as const },
   ];
 
-  const todasLasFilas = colectas.map((c) => ({
+  const filas = delDia.map((c) => ({
     id: c.id,
     fecha: c.fecha,
     fechaCorta: diaCorto(c.fecha),
@@ -128,7 +123,27 @@ export default async function ColectasHistorial({
     telefono: c.telefonoSeller,
   }));
 
-  const filas = todasLasFilas.filter((f) => f.fecha === dia);
+  const tablaDia = (
+    <Card
+      titulo={`Colectas del ${diaCorto(dia)}`}
+      nota="Una fila por colecta. Se busca por comercio o repartidor, y se filtra por estado. Las columnas de dirección, teléfono y comentario están ocultas de entrada: se muestran desde el menú «Columnas»."
+    >
+      <Tabla
+        id="colectas-dia-detalle"
+        titulo={`Colectas · ${diaLargo(dia)}`}
+        columnas={COLUMNAS_COLECTA.filter((c) => c.clave !== "fechaCorta")}
+        filas={filas}
+        filtros={[
+          { clave: "estado", etiqueta: "Estado", opciones: [...ESTADOS_COLECTA] },
+          { clave: "repartidor", etiqueta: "Repartidor" },
+        ]}
+        ordenInicial={{ clave: "seller", asc: true }}
+        limite={40}
+        vacio="No hubo colectas ese día."
+      />
+    </Card>
+  );
+  if (vista === "detalle") return tablaDia;
 
   return (
     <>
@@ -187,35 +202,10 @@ export default async function ColectasHistorial({
           titulo="Colectas por día"
           nota="Los días que trae la consulta, para ubicar el elegido dentro de la serie. Los días sin colectas no aparecen."
         >
-          <BarrasColectas
-            datos={serie}
-            destacado={dia}
-            detalle={{
-              titulo: "Colectas de la ventana",
-              columnas: COLUMNAS_COLECTA,
-              filas: todasLasFilas,
-            }}
-          />
+          <BarrasColectas datos={serie} destacado={dia} />
         </Card>
 
-        <Card
-          titulo={`Colectas del ${diaCorto(dia)}`}
-          nota="Una fila por colecta. Se busca por comercio o repartidor, y se filtra por estado. Las columnas de dirección, teléfono y comentario están ocultas de entrada: se muestran desde el menú «Columnas»."
-        >
-          <Tabla
-            id="colectas-dia-detalle"
-            titulo={`Colectas · ${diaLargo(dia)}`}
-            columnas={COLUMNAS_COLECTA.filter((c) => c.clave !== "fechaCorta")}
-            filas={filas}
-            filtros={[
-              { clave: "estado", etiqueta: "Estado", opciones: [...ESTADOS_COLECTA] },
-              { clave: "repartidor", etiqueta: "Repartidor" },
-            ]}
-            ordenInicial={{ clave: "seller", asc: true }}
-            limite={40}
-            vacio="No hubo colectas ese día."
-          />
-        </Card>
+        {tablaDia}
 
         <Card
           titulo={`Comercios el ${diaCorto(dia)}`}

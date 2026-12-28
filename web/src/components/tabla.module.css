@@ -9,12 +9,15 @@
 .filtrosActivos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 
 .filtro {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
 .filtroEtiqueta {
+  font-weight: 650;
   font-size: var(--type-label-md);
   letter-spacing: calc(-0.005em + var(--tracking-boost));
   color: var(--ink-2);
@@ -53,7 +56,8 @@
   padding: 6px 10px;
   font-family: var(--sans);
   font-size: var(--type-body-md);
-  min-width: 250px;
+  min-width: min(240px, 100%);
+  max-width: 100%;
   transition:
     border-color var(--dur-corta) var(--ease),
     box-shadow var(--dur-corta) var(--ease);
@@ -508,4 +512,18 @@ tr:hover .editar {
   max-inline-size: 22ch;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+.filtros :is(.select,.buscador,.columnasResumen,.imprimir) {
+  min-height: 35px;
+  border-radius: var(--radio-2);
+  background-color: var(--surface-2);
+  border-color: var(--rule-soft);
+}
+.filtros :is(.select,.buscador,.columnasResumen,.imprimir):hover { border-color: var(--outline); }
+.filtros .buscador:focus { background-color: var(--surface); border-color: var(--primary); }
+.encabezadoActivo { color: var(--accent-ink); font-weight: 750; }
+@media (max-width: 590px) {
+  .filtro:has(.buscador) { flex-basis: 100%; }
+  .buscador { width: 100%; }
 }

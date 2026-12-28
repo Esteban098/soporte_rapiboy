@@ -457,3 +457,6 @@
   .amplio { height: max(465px, 70dvh); }
   .amplio .formulario { grid-template-columns: 1fr; }
 }
+
+.amplio, .grupos { background: var(--card-background); border-color: var(--glass-edge); }
+.amplio .cabecera { background: var(--surface-2); color: var(--ink); border-bottom: 1px solid var(--rule-soft); }

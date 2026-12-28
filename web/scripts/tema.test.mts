@@ -56,21 +56,18 @@ test("la barra lateral comienza oculta y recuerda si se abre", () => {
 });
 
 const css = readFileSync(new URL("../src/app/theme.css", import.meta.url), "utf8");
-test("Avilock reemplaza la fuente LCD en títulos y métricas", () => {
+test("Urbanist variable se sirve localmente para toda la interfaz", () => {
   const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
-  assert.ok(existsSync(new URL("../src/app/fonts/Avilock-Bold.ttf", import.meta.url)));
-  assert.match(layout, /Avilock-Bold\.ttf/);
-  assert.match(layout, /--fuente-avilock/);
-  assert.match(css, /--heading:\s*var\(--fuente-avilock\)/);
-  assert.match(css, /--metric-font:\s*var\(--fuente-avilock\)/);
-  assert.doesNotMatch(layout + css, /The-Led-Display-St|Good-Times-Regular|--fuente-led|--fuente-good-times/);
+  for (const nombre of ["Urbanist.ttf", "Urbanist-OFL.txt"]) {
+    assert.ok(existsSync(new URL("../src/app/fonts/" + nombre, import.meta.url)));
+  }
+  assert.match(layout, /Urbanist\.ttf/);
+  assert.match(css, /--sans: var\(--fuente-urbanist\)/);
+  for (const rol of ["heading", "metric-font", "display"]) assert.ok(css.includes("--" + rol + ": var(--sans)"));
 });
-test("los títulos h2 comparten un espaciado amplio en toda la plataforma", () => {
-  const globales = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
-  assert.match(css, /--h2-letter-spacing:\s*\.05em/);
-  assert.match(css, /--type-title-lg:\s*clamp\(1\.05rem,[^;]+1\.25rem\)/);
-  assert.match(globales, /h2\s*\{[\s\S]*?letter-spacing:\s*var\(--h2-letter-spacing\)/);
-  assert.match(globales, /h2\s*\{[\s\S]*?font-size:\s*var\(--type-title-lg\)/);
+test("títulos compactos y legibles en toda la plataforma", () => {
+  assert.match(css, /--h2-letter-spacing: -\.018em/);
+  assert.match(css, /--type-title-lg: clamp\(1\.05rem,[^;]+1\.15rem\)/);
 });
 const bloques = [...css.matchAll(/:root(?:\[data-theme="light"\])?\s*\{([^}]+)\}/g)].map((m) =>
   Object.fromEntries([...m[1].matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((v) => [v[1], v[2].trim()])),
@@ -88,7 +85,7 @@ test("el tema claro separa el fondo general de las tarjetas", () => {
   assert.ok(tarjeta > fondo);
   assert.ok((tarjeta + .05) / (fondo + .05) >= 1.2);
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(claro["--plane"].slice(i, i + 2), 16));
-  assert.ok(r > g && g > b, "el fondo claro debe ser marfil cálido, no gris ni verde");
+  assert.ok(g > r && r > b, "el fondo claro debe ser salvia");
 });
 test("la barra lateral es translúcida y responde al tema", () => {
   const componentes = readFileSync(new URL("../src/components/ui.module.css", import.meta.url), "utf8");
@@ -105,7 +102,7 @@ test("ambos temas conservan una base neutral y el mismo acento de navegación", 
   const canales = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const [ro, go, bo] = canales(oscuro["--surface"]);
   const [rc, gc, bc] = canales(claro["--ink"]);
-  assert.ok(bo >= go && go >= ro, "el tema oscuro debe ser grafito azulado, no verde");
+  assert.ok(go > bo && bo > ro, "el grafito oscuro tiene un matiz verde");
   assert.ok(bc >= gc && gc >= rc, "el tema claro debe usar tinta neutral, no violeta");
   assert.ok(canales(oscuro["--rail-active"])[1] > canales(oscuro["--rail-active"])[2]);
   assert.ok(canales(claro["--rail-active"])[1] > canales(claro["--rail-active"])[2]);

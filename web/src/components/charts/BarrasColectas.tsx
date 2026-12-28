@@ -11,7 +11,6 @@ import {
   YAxis,
 } from "recharts";
 import type { FilaDia } from "@/lib/colectas";
-import { abrirDetalle, type Detalle } from "@/lib/detalle";
 import { diaCorto, diaLargo, numero } from "@/lib/formato";
 import { CajaTooltip, Pista } from "./Tooltip";
 import { datoTocado } from "./tocar";
@@ -27,27 +26,20 @@ import estilos from "./chart.module.css";
 export function BarrasColectas({
   datos,
   destacado,
-  detalle,
 }: {
   datos: FilaDia[];
   /** Día que está mostrando la pantalla, como `2026-09-02`. */
   destacado: string;
-  detalle?: Detalle;
 }) {
   function abrir(punto: FilaDia) {
-    if (!detalle) return;
-    abrirDetalle({
-      titulo: detalle.titulo,
-      contexto: `Colectas del ${diaLargo(punto.dia)}`,
-      columnas: detalle.columnas,
-      filas: detalle.filas.filter((fila) => fila.fecha === punto.dia),
-      totalUniverso: detalle.filas.length,
-    });
+    // Comercial puede consultar el historial, pero no la ruta general /detalle.
+    const url = `/colectas/historial?dia=${encodeURIComponent(punto.dia)}&vista=detalle`;
+    window.open(url, "_blank", "noopener,noreferrer");
   }
 
   return (
-    <div className={`${estilos.wrap} ${detalle ? estilos.tocable : ""}`}>
-      {detalle ? <Pista /> : null}
+    <div className={`${estilos.wrap} ${estilos.tocable}`}>
+      <Pista />
       <ResponsiveContainer width="100%" height={240}>
         <BarChart data={datos} margin={{ top: 12, right: 8, bottom: 4, left: 4 }} barCategoryGap="18%">
           <CartesianGrid stroke="var(--grid)" vertical={false} />

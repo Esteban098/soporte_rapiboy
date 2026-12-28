@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ordenReclamo, reclamarEntrega } from "../src/lib/reclamo-driver";
+import { ordenReclamo, reclamarEntrega, viajeDePosibleReclamo } from "../src/lib/reclamo-driver";
 
 process.env.SUPABASE_URL = "https://db.example.org";
 process.env.SUPABASE_SERVICE_KEY = "test";
@@ -10,6 +10,7 @@ process.env.N8N_TOKEN_HISTORIAL_VIAJE = "prueba";
 
 test("solo una orden explícita y un único ID", () => {
   assert.equal(ordenReclamo("33916761 reclamo no recibido preguntar driver"), "33916761");
+  assert.equal(ordenReclamo("[33863372 reclamo de no recibido preguntar a driver]"), "33863372");
   const orden = "Reclamo de no recibido preguntar a driver";
   assert.equal(ordenReclamo(orden + " '34000000'"), "34000000");
   assert.equal(ordenReclamo("Reclamo de no recibido, preguntarle al repartidor ID: 34000000"), "34000000");
@@ -90,4 +91,50 @@ test("sin viaje válido o sin acceso a Seguimiento no manda mensajes", async t =
   assert.match(await ejecutar(), /No pude verificar/);
   assert.match(await ejecutar(), /No pude confirmar el caso/);
   assert.equal(pedidos,3);
+});
+
+
+test("reconoce un viaje en frases naturales y descarta IDs ambiguos y negaciones", () => {
+  assert.equal(viajeDePosibleReclamo("¿Podés preguntarle al chofer qué pasó con el 33863372? El cliente dice que nunca recibió el paquete."), "33863372");
+  assert.equal(viajeDePosibleReclamo("No le preguntes al driver por el reclamo 33863372"), null);
+  assert.equal(viajeDePosibleReclamo("Consultar al driver por el reclamo del 33863372 y 33863373"), null);
+  assert.equal(viajeDePosibleReclamo("reclamo al driver 33863372-123"), null);
+});
+
+test("el Agente clasifica la intención y usa el ID original en el flujo", async t => {
+  const { responderPedidoAsistente } = await import("../src/lib/asistente-endpoint");
+  process.env.OPENAI_API_KEY = "test";
+  process.env.SUPABASE_URL = "https://db.example.org";
+  process.env.SUPABASE_SERVICE_KEY = "test";
+  let envios = 0;
+  let intencion = "CONTACTAR";
+  t.mock.method(globalThis, "fetch", async (url: URL | string, opciones: RequestInit) => {
+    const ruta = new URL(url).pathname;
+    if (ruta === "/rest/v1/seguimiento") return Response.json([{ id: "previo" }]);
+    if (ruta === "/rest/v1/asistente_uso") return Response.json([]);
+    if (ruta === "/v1/responses") {
+      const cuerpo = JSON.parse(String(opciones.body));
+      if (cuerpo.instructions.startsWith("Clasificá")) assert.deepEqual(cuerpo.tools, []);
+      return Response.json({
+        status: "completed",
+        output: [{ type: "message", content: [{ type: "output_text", text: intencion }] }],
+      });
+    }
+    if (intencion === "OMITIR" && ruta.startsWith("/rest/v1/")) return Response.json([]);
+    if (intencion === "OMITIR" && ruta === "/webhook/historial") return Response.json({ encontrado: false });
+    assert.equal(ruta, "/webhook/reclamo-no-recibido-driver");
+    const cuerpo = JSON.parse(String(opciones.body));
+    assert.equal(cuerpo.id, "33863372");
+    envios++;
+    return Response.json({ id: cuerpo.id, codigo: "aceptado", mensajeId: "simulado", driver: "Driver", fecha: "28/12/2026" });
+  });
+  const consultar = (texto: string) => responderPedidoAsistente(
+    new Request("https://example.org/api/asistente", { method: "POST", body: JSON.stringify({ mensajes: [{ rol: "usuario", texto }] }) }),
+    { email: "test@example.org", rol: "operador" },
+  );
+  const resultado = await consultar("La tienda reportó que el cliente nunca recibió el paquete 33863372. ¿Podés averiguar con el chofer?");
+  assert.match((await resultado.json()).texto, /WhatsApp aceptó/);
+  intencion = "OMITIR";
+  await consultar("¿Ya hay un reclamo de no recibido del paquete 33863372? Quiero ver el historial antes de hablar con el driver.");
+  assert.equal(envios, 1);
 });

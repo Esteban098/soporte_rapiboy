@@ -909,3 +909,17 @@
     box-shadow: none;
   }
 }
+
+.carril { border-radius: var(--radio); }
+.columna {
+  background: color-mix(in srgb, var(--tono-fondo) 32%, var(--surface-2));
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--radio);
+  padding: 10px;
+}
+.columnaCabeza { text-transform: none; letter-spacing: -.01em; }
+.tarjeta { border-radius: var(--radio-2); box-shadow: var(--shadow); }
+.vistas { gap: 3px; padding: 4px; border: 1px solid var(--rule-soft); border-radius: var(--radio-2); }
+.vista { border-radius: 8px; }
+.vistaActiva { background: var(--lime); color: var(--on-tint); }
+.vistaActiva::after { content: none; }

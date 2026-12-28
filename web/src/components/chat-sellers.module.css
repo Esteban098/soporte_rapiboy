@@ -18,3 +18,6 @@
 .alcance .filtroActivo,.filtros .filtroActivo{background:linear-gradient(120deg,var(--action-neutral-bg),color-mix(in srgb,var(--primary) 12%,var(--action-neutral-bg)));color:var(--action-neutral-ink)}
 .noLeido{background:linear-gradient(120deg,var(--primary),color-mix(in srgb,var(--primary) 84%,#000))}
 .listaCabecera>span{background:linear-gradient(120deg,color-mix(in srgb,var(--wa-green) 22%,var(--surface)),color-mix(in srgb,var(--wa-green) 8%,var(--surface)))}
+
+.inbox { --wa-panel: var(--glass); box-shadow: var(--glass-shadow); }
+.itemActivo { box-shadow: inset 3px 0 var(--primary); }

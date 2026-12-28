@@ -13,8 +13,7 @@ import type { Columna, Fila } from "@/components/Tabla";
  * reconstruir del otro lado. El gráfico ya tiene las filas en la mano; lo único
  * que falta es pasárselas.
  *
- * `sessionStorage` no sirve: la pestaña nueva no comparte el suyo con la que la
- * abrió.
+ * Si el espacio compartido se agota, se usa la sesión de la pestaña de destino.
  */
 export type Detalle = {
   /** Qué universo se está mirando. Ej.: "Casos del período". */
@@ -47,18 +46,25 @@ const TOPE_FILAS = 5000;
 export function abrirDetalle(payload: PayloadDetalle): void {
   const clave = `${PREFIJO}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
+  const url = `/detalle?d=${encodeURIComponent(clave)}`;
+  const datos = JSON.stringify({ ...payload, filas: payload.filas.slice(0, TOPE_FILAS) });
   try {
     podar();
-    localStorage.setItem(
-      clave,
-      JSON.stringify({ ...payload, filas: payload.filas.slice(0, TOPE_FILAS) }),
-    );
+    localStorage.setItem(clave, datos);
   } catch {
-    // Sin almacenamiento —modo privado, cuota llena— la pestaña se abre igual y
-    // muestra su propio aviso: es mejor que un clic que no hace nada.
+    // Con la cuota compartida llena, escribir directamente en la pestaña nueva.
+    const pestana = window.open("about:blank", "_blank");
+    if (!pestana) return;
+    pestana.opener = null;
+    try {
+      pestana.sessionStorage.setItem(clave, datos);
+    } catch {
+      // Si ambos almacenes están bloqueados, el panel informa que falta el recorte.
+    }
+    pestana.location.replace(url);
+    return;
   }
-
-  window.open(`/detalle?d=${encodeURIComponent(clave)}`, "_blank", "noopener,noreferrer");
+  window.open(url, "_blank", "noopener,noreferrer");
 }
 
 /**
@@ -100,7 +106,9 @@ export function detalleDe(clave: string): PayloadDetalle | null {
 export function leerDetalle(clave: string): PayloadDetalle | null {
   if (!clave.startsWith(PREFIJO)) return null;
   try {
-    const crudo = localStorage.getItem(clave);
+    let crudo: string | null = null;
+    try { crudo = localStorage.getItem(clave); } catch { /* Puede estar bloqueado. */ }
+    crudo ??= sessionStorage.getItem(clave);
     return crudo ? (JSON.parse(crudo) as PayloadDetalle) : null;
   } catch {
     return null;

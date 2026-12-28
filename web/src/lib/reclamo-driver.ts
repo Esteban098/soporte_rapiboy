@@ -6,13 +6,25 @@ import type { Operador } from "./sesion";
 
 // Solo una orden completa del último mensaje. El modelo nunca elige el destino.
 export function ordenReclamo(texto: string) {
-  const orden = texto.trim().toLowerCase().replace(/\s+/g, " ");
+  const orden = texto.trim().replace(/^\[([^\[\]]+)\]$/, "$1").trim().toLowerCase().replace(/\s+/g, " ");
   const accion = /reclamo (?:de )?no recibido[,:. -]+preguntar(?:le)? (?:a |al )?(?:driver|repartidor)/.source;
   const id = /(?:id\s*[:#]?\s*)?['"#“‘]?([1-9]\d{6,8})['"”’]?/.source;
   const separador = /[\s:,-]+/.source;
   const patron = new RegExp(`^(?:${accion}${separador}${id}|${id}${separador}${accion})[.!]?$`);
   const match = patron.exec(orden);
   return match?.[1] ?? match?.[2] ?? null;
+}
+
+/** Solo considera IDs explícitos del mensaje actual, nunca IDs inferidos por IA. */
+export function viajeDePosibleReclamo(texto: string): string | null {
+  const normal = texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  if (!/\b(?:driver|repartidor|chofer|motoboy)\b/.test(normal)) return null;
+  if (!/\b(?:reclamo|no\s+(?:ha\s+)?recibi\w*|nunca\s+recibi\w*|no\s+(?:le\s+)?llego|no\s+(?:se\s+)?entrego|sin\s+recibir|entrega\s+desconocida)\b/.test(normal)) return null;
+  if (/\bno\s+(?:le\s+)?(?:pregunt\w*|contact\w*|envi\w*|avis\w*|mand\w*|escrib\w*)\b/.test(normal)) return null;
+  const ids = normal.match(/\b[1-9]\d{6,8}\b/g) ?? [];
+  const unicos = [...new Set(ids)];
+  if (unicos.length !== 1 || /\d[-–—]\d/.test(normal)) return null;
+  return unicos[0];
 }
 
 export async function reclamarEntrega(id: string, operador: Operador, alCrear?: () => void) {

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { NavLink } from "./NavLink";
+import { SeccionActual } from "./SeccionActual";
 import { IconoSeccion } from "./IconoSeccion";
 import { SignOutButton } from "./SignOutButton";
 import { BotonActualizar } from "./BotonActualizar";
@@ -72,6 +73,7 @@ export function Shell({
 
       <div className={estilos.lienzo}>
         <header className={estilos.barra}>
+          <SeccionActual />
           <span className={estilos.fuente} title={fuenteTitulo(modo)}>
             <span
               className={`${estilos.fuenteDot} ${modo === "fixture" ? estilos.fuenteDotFixture : ""}`}

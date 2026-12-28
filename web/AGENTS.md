@@ -12,28 +12,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Sistema visual
 
-- La identidad aprobada es **Grafito / Lima**, con tema «Sistema» por defecto. Los tokens
-  viven en `src/app/theme.css`, importado desde `globals.css`; no agregar
-  colores de marca propios en pantallas. Existe una alternativa clara y una
-  preferencia explícita `system`, resuelta antes del primer pintado; las
-  elecciones `light` y `dark` guardadas se conservan.
-- El fucsia es un acento secundario; no reemplaza los tonos de los estados.
-  KPI, badges y cápsulas usan degradados del propio color. El espaciado de texto
-  se aumenta con `--tracking-boost`; los marcos principales usan `--radio`.
-- Usar los tokens `--on-primary`, `--on-critical` y `--warning-solid` para
-  conservar el contraste de controles sólidos. Los estados operativos, colores
-  de responsables y repartidores no deben convertirse todos al acento lima.
-  En Seguimiento, Esteban conserva azul eléctrico y Candelaria fucsia mediante
-  `--persona-esteban` / `--persona-candelaria`; los tintes de responsable son
-  más intensos en oscuro y más suaves en claro para mantener su identificación.
-- Los KPI compartidos usan `ValorMetrica` (texto seleccionable en Avilock
-  para números, porcentajes y unidades; contraste reforzado en claro).
-  Los títulos `h1`–`h3` usan la fuente Avilock local; mantener `h4`, controles y
-  texto de lectura en SF Pro. El propietario confirmó que dispone de licencia
-  para Avilock; el Read Me del ZIP es solo para uso personal y no sustituye esa
-  autorización. Verificar sus condiciones antes de publicar el TTF.
-  Las tablas y los formularios conservan fuente normal. Las superficies deben
-  respetar el ancho disponible; tablas anchas scrollean dentro de su bloque.
+- La identidad usa **Salvia / Grafito / Lima**, con tema «Sistema» por defecto.
+  Los tokens viven en `src/app/theme.css`. Las preferencias guardadas se conservan.
+- Urbanist se sirve localmente desde `src/app/fonts/` con licencia OFL.
+  Las tablas mantienen densidad operativa y desplazan el contenido dentro de
+  su contenedor cuando las columnas superan el ancho disponible.
+- Las acciones principales usan lima. Celeste, coral y arena distinguen
+  información, alertas y pendientes. Esteban conserva azul y Candelaria
+  fucsia mediante `--persona-esteban` y `--persona-candelaria`.
 - Ver `docs/sistema-visual.md`. Al cambiar el tema ejecutar `test:tema` y
   `test:responsables`, además de las validaciones habituales y revisión móvil.
 

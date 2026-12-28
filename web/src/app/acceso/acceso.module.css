@@ -164,3 +164,8 @@
 .botonSecundario:active {
   transform: scale(0.98);
 }
+
+.caja { max-width: 440px; padding: clamp(24px, 5vw, 40px); }
+.marca { width: 46px; height: 46px; border-radius: 15px; }
+.boton { background: var(--lime); color: var(--on-tint); }
+.boton:hover { background: color-mix(in srgb, var(--lime) 85%, white); }

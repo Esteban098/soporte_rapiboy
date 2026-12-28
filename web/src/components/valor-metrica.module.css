@@ -3,10 +3,10 @@
   max-width: 100%;
   font-family: var(--metric-font);
   font-size: min(1.08em, 21cqi);
-  font-weight: 400;
+  font-weight: 730;
   font-synthesis: none;
   line-height: 1.08;
-  letter-spacing: .015em;
+  letter-spacing: -.035em;
   white-space: nowrap;
   user-select: text;
   -webkit-user-select: text;

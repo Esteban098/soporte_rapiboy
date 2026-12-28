@@ -118,3 +118,6 @@
   .modalHead { top: -12px; margin: -12px -12px 12px; padding: 12px; }
   .modalDatos { grid-template-columns: minmax(0, 1fr); }
 }
+
+.card { background: var(--card-background); border-color: var(--glass-edge); box-shadow: var(--glass-shadow); }
+.caso { border-radius: var(--radio-2); }

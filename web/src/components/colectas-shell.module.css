@@ -15,3 +15,12 @@
 .enlace span { background: linear-gradient(120deg, color-mix(in srgb, var(--fuchsia) 25%, var(--rail-2)), color-mix(in srgb, var(--fuchsia) 8%, var(--rail-2))); }
 .activo span { background: linear-gradient(120deg, #f8d9e7, color-mix(in srgb, var(--fuchsia) 20%, #f8d9e7)); }
 @media (max-width: 900px) { .sidebar { --rail-tracking: .01em; border-radius: var(--radio); } }
+
+.sidebar { background:var(--rail-background); box-shadow:var(--rail-shadow); border:1px solid var(--rail-border); border-radius:var(--radio); }
+.activo,.activo:hover { background:var(--lime);color:var(--on-tint); }
+.barra { border-radius:var(--radio);font-size:14px;font-weight:700; }
+.main { padding:14px 2px 64px; }
+@media(max-width:900px){
+  .sidebar { padding:10px 12px; display:flex; flex-direction:row; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+  .marca,.pie { margin:0; padding:0; border:none; }
+}
