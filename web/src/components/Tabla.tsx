@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { textoParaCopiarPaquetes } from "@/lib/despachar";
 import { colorEstado } from "@/lib/estados";
 import { CeldaTexto } from "./CeldaTexto";
 import { NombreTienda } from "./ColorTiendas";
@@ -85,6 +86,7 @@ export function Tabla({
   cobros,
   compacta = false,
   columnasIniciales,
+  copiarPaquetes,
 }: {
   /** Identifica la tabla para recordar qué columnas ocultó cada persona. */
   id: string;
@@ -116,7 +118,28 @@ export function Tabla({
   compacta?: boolean;
   /** Columnas visibles al abrir por primera vez; el menú conserva todas. */
   columnasIniciales?: readonly string[];
+  copiarPaquetes?: "datos" | "conComentario";
 }) {
+  const [marcados, setMarcados] = useState<Set<string>>(() => new Set());
+  const [estadoCopia, setEstadoCopia] = useState("");
+  const filasMarcadas = copiarPaquetes ? filas.filter(f => marcados.has(String(f.id))) : [];
+  function alternarPaquetes(ids: string[], marcar: boolean) {
+    setMarcados(previos => {
+      const siguientes = new Set(previos);
+      ids.forEach(id => marcar ? siguientes.add(id) : siguientes.delete(id));
+      return siguientes;
+    });
+    setEstadoCopia("");
+  }
+  async function copiarSeleccion() {
+    try {
+      await navigator.clipboard.writeText(textoParaCopiarPaquetes(filasMarcadas, copiarPaquetes === "conComentario"));
+      setEstadoCopia(`Se copiaron los datos de ${filasMarcadas.length} paquete(s).`);
+    } catch {
+      setEstadoCopia("No se pudo copiar al portapapeles. Revisá el permiso del navegador.");
+    }
+  }
+
   const [orden, setOrden] = useState<Orden>(ordenInicial ?? null);
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const [imprimiendo, setImprimiendo] = useState(false);
@@ -256,6 +279,14 @@ export function Tabla({
           </button>
         ) : null}
 
+        {copiarPaquetes && <>
+          <button type="button" className={tabla.imprimir} disabled={!filasMarcadas.length} onClick={copiarSeleccion}>
+            Copiar seleccionados ({filasMarcadas.length})
+          </button>
+          {filasMarcadas.length > 0 && <button type="button" className={tabla.limpiar}
+            onClick={() => { setMarcados(new Set()); setEstadoCopia(""); }}>Limpiar selección</button>}
+          <span role="status">{estadoCopia}</span>
+        </>}
         <label className={tabla.filtro}>
           <span className={tabla.filtroEtiqueta}>Buscar</span>
           <input
@@ -373,6 +404,11 @@ export function Tabla({
             <thead>
               <tr>
                 {editable ? <th data-noimprimir aria-label="Acciones" /> : null}
+                {copiarPaquetes && <th data-noimprimir>
+                  <input type="checkbox" aria-label="Seleccionar todos los paquetes visibles"
+                    checked={visibles.length > 0 && visibles.every(f => marcados.has(String(f.id)))}
+                    onChange={e => alternarPaquetes(visibles.map(f => String(f.id)), e.target.checked)} />
+                </th>}
                 {columnasVisibles.map((columna) => {
                   const activa = orden?.clave === columna.clave;
                   const numerica = esNumerica(columna.tipo);
@@ -411,6 +447,11 @@ export function Tabla({
                       </button>
                     </td>
                   ) : null}
+                  {copiarPaquetes && <td data-noimprimir>
+                    <input type="checkbox" aria-label={`Seleccionar paquete ${fila.id}`}
+                      checked={marcados.has(String(fila.id))}
+                      onChange={e => alternarPaquetes([String(fila.id)], e.target.checked)} />
+                  </td>}
                   {columnasVisibles.map((columna) => (
                     <Celda
                       key={columna.clave}

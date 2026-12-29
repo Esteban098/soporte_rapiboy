@@ -252,6 +252,18 @@ export async function actualizarAvisoSiniestrado(
   return null;
 }
 
+/** Borra una fila solo si todavía cumple las condiciones observadas. */
+export async function borrarFilaSi(tabla: string, id: string | number, condiciones: Record<string, string>) {
+  const filtro = new URLSearchParams({ ...condiciones, id: `eq.${id}`, select: "id" });
+  const respuesta = await pedir(`${encodeURIComponent(tabla)}?${filtro}`, {
+    method: "DELETE",
+    headers: { prefer: "return=representation" },
+    cache: "no-store",
+  });
+  if (!respuesta.ok) return { error: await motivoDeFalla(respuesta) };
+  return { filas: ((await respuesta.json()) as unknown[]).length };
+}
+
 /** Borra una fila por id. Devuelve `null` si salió bien. */
 export async function borrarFila(tabla: string, id: string | number): Promise<string | null> {
   const respuesta = await pedir(`${encodeURIComponent(tabla)}?id=eq.${encodeURIComponent(id)}`, {

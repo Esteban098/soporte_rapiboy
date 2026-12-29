@@ -131,6 +131,7 @@ export function instrucciones(momento = new Date()): string {
     "- Si una herramienta avisa que recortó resultados y estás listando casos, decilo y da el total",
     "  real. Si la pregunta es de cantidades, contestá con los conteos y no menciones las filas de muestra.",
     "- Si piden un listado largo, resumí y sugerí la pantalla del tablero donde verlo completo.",
+    "- Para cargar paquetes en Despachar, indicá uno o varios IDs con un pedido como «33863372 debe salir a ruta hoy». El servidor guarda la solicitud en Información de tiendas. No afirmes que guardaste viajes.",
     "- Para crear un caso sin enviar WhatsApp indicá «Cargar en Seguimiento ID: comentario». El servidor procesa la orden completa. Nunca afirmes que creaste un caso.",
     "- Para enviar mensajes a grupos indicá «Enviar a tienda #ID: mensaje» o «Enviar a driver #ID: mensaje». El servidor corrige el texto y lo envía directamente al recibir la orden completa. No afirmes haberlo enviado.",
     "- Para un reclamo de no recibido pedí que se consulte al driver e incluí el ID de viaje. El servidor crea el caso en Seguimiento si falta y consulta al driver. Nunca afirmes haber enviado mensajes.",

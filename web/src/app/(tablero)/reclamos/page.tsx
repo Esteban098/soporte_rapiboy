@@ -1,3 +1,6 @@
+import { ActualizarDespachar } from "@/components/ActualizarDespachar";
+import { leerDespachar } from "@/lib/despachar-datos";
+import { modoDatos } from "@/lib/config";
 import { cargarPedidos } from "@/lib/datos";
 import { reclamos } from "@/lib/metricas";
 import { numero, porcentaje } from "@/lib/formato";
@@ -8,10 +11,13 @@ import { Tabla } from "@/components/Tabla";
 import { columnasPara, filasDePedidos } from "@/lib/filas";
 import estilos from "@/components/ui.module.css";
 
-export const metadata = { title: "Reclamos de tienda" };
+export const metadata = { title: "Información de tiendas" };
 
 export default async function Reclamos() {
-  const mes = await cargarPedidos();
+  const [mes, despachar] = await Promise.all([
+    cargarPedidos(),
+    modoDatos() === "supabase" ? leerDespachar().catch(() => null) : Promise.resolve(null),
+  ]);
   const pedidos = mes.pedidos;
   const datos = reclamos(pedidos);
 
@@ -29,7 +35,7 @@ export default async function Reclamos() {
     <>
       <PageHead
         eyebrow="Datos que aporta el comercio"
-        titulo="Reclamos de tienda"
+        titulo="Información de tiendas"
         flujo="global"
         dek="Casos donde la tienda nos compartió algo con qué trabajar: un teléfono, una ubicación o una indicación del domicilio. No importa en qué columna quedó cargado; lo que importa es si esa información terminó sirviendo."
       />
@@ -90,8 +96,39 @@ export default async function Reclamos() {
             limite={30}
             vacio="No hay casos con datos de la tienda."
             editable
+            copiarPaquetes="datos"
           />
         </Card>
+
+        <section id="despachar" aria-label="Despachar">
+          <Card titulo="Despachar" nota="Cargá los IDs desde el Agente. Actualizá la lista antes de compartirla para quitar los entregados y devueltos.">
+            {despachar?.sinTabla ? <Callout tono="warning" titulo="Despachar requiere la migración de Supabase">
+              Falta aplicar la migración 60 para guardar y consultar los paquetes.
+            </Callout> : despachar ? <>
+              <ActualizarDespachar ids={despachar.filas.map(f => Number(f.id))} />
+              <Tabla id="tiendas-despachar" titulo="Despachar" copiarPaquetes="conComentario"
+                columnas={[
+                  { clave: "id", titulo: "Viaje", tipo: "viaje" },
+                  { clave: "estado", titulo: "Estado", tipo: "estado" },
+                  { clave: "tienda", titulo: "Tienda", tipo: "tienda" },
+                  { clave: "repartidor", titulo: "Repartidor" },
+                  { clave: "destino", titulo: "Domicilio" },
+                  { clave: "zona", titulo: "Polígono" },
+                  { clave: "ubicacion", titulo: "Ubicación" },
+                  { clave: "telefono", titulo: "Teléfono" },
+                  { clave: "comentario", titulo: "Nota" },
+                ]}
+                filtros={[{ clave: "estado", etiqueta: "Estado" }, { clave: "tienda", etiqueta: "Tienda" }]}
+                filas={despachar.filas.map(f => ({
+                  id: f.id, estado: f.estado, tienda: f.tienda, repartidor: f.repartidor,
+                  destino: f.domicilio, zona: f.poligono, ubicacion: f.ubicacion, telefono: f.telefono, comentario: f.comentario,
+                }))}
+                limite={30} vacio="No hay paquetes para despachar." />
+            </> : <Callout tono="warning" titulo="No se pudo consultar Despachar">
+              Revisá la conexión a Supabase y recargá la página.
+            </Callout>}
+          </Card>
+        </section>
 
         <Card
           titulo="Qué tipo de dato aporta la tienda"

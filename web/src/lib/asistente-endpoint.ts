@@ -9,6 +9,8 @@ import { TOPE_DIARIO_ASISTENTE } from "./config";
 import { enviarGrupo, ordenGrupo } from "./mensaje-grupo";
 import { ordenReclamo, reclamarEntrega, viajeDePosibleReclamo } from "./reclamo-driver";
 import { asegurarSeguimientoAgente, ordenSeguimiento, pareceAlta } from "./seguimiento-agente";
+import { LOTE_DESPACHAR, ordenDespachar } from "./despachar";
+import { cargarDespachar } from "./despachar-datos";
 import type { Operador } from "./sesion";
 
 /** Respuesta común para el chat web y la extensión vinculada. */
@@ -42,6 +44,18 @@ export async function responderPedidoAsistente(pedido: Request, operador: Operad
   }
   if (pareceAlta.test(ultimo)) {
     return Response.json({ ok: true, texto: "No creé ningún caso. Usá un solo ID y un comentario. Ejemplo: Cargar en Seguimiento 33916761: verificar la entrega.", herramientas: [] });
+  }
+  const despacho = ordenDespachar(ultimo);
+  if (despacho) {
+    if (!["admin", "operador"].includes(operador.rol)) return Response.json({ ok: false, error: "Sin permiso." }, { status: 403 });
+    if (despacho.ids.length > LOTE_DESPACHAR) {
+      return Response.json({ ok: false, error: `Cargá hasta ${LOTE_DESPACHAR} IDs por mensaje.` }, { status: 400 });
+    }
+    const resultado = await cargarDespachar(despacho.ids, despacho.comentario, operador.email);
+    const texto = resultado.map(r => r.guardado
+      ? `- #${r.id} guardado · ${r.estado}`
+      : r.estado ? `- #${r.entrada} omitido · ${r.estado}` : `- #${r.entrada} no se pudo cargar.`).join("\n");
+    return Response.json({ ok: true, texto: `[Despachar](/reclamos#despachar)\n\n${texto}`, herramientas: ["cargar_despachar"] });
   }
   let idReclamo = ordenReclamo(ultimo);
   const posible = !idReclamo && viajeDePosibleReclamo(ultimo);

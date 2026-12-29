@@ -1540,3 +1540,22 @@ la web o actualizar n8n. El índice de Supabase se alimenta con los flujos;
 la resolución en RapiboyData busca referencias de los últimos 90 días cuando
 todavía no están en ese índice. Para períodos anteriores, refrescar los rangos
 históricos que se quieran completar.
+
+
+### Información de tiendas y Despachar
+
+Marcá los paquetes y usá **Copiar seleccionados**. Se copia un bloque por viaje
+con domicilio, polígono, ubicación y teléfono cuando el campo tiene valor.
+
+Aplicá `supabase/migracion-60-paquetes-despachar.sql` antes de desplegar
+**Despachar**. Desde el Agente, escribí por ejemplo
+`33863372 y 33863373 deben salir a ruta hoy` o
+`33863372 paquete para despachar hoy`. Se admiten hasta ocho IDs por pedido.
+Cada viaje tiene una sola fila con la última nota cargada y sus datos de
+RapiboyData. Si existen teléfono y ubicación aportados en Mensual, se prefieren
+esos valores.
+
+En **Información de tiendas → Despachar**, **Actualizar Despachar** vuelve a
+consultar los viajes, actualiza sus datos y retira los que el sistema confirma
+como Entregado o Devuelto. Las consultas fallidas conservan la fila. Para
+compartir la lista, marcá los viajes y copiá los datos junto con su nota.
