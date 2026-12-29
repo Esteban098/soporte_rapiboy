@@ -110,3 +110,10 @@
 }
 
 .tocable :global(.recharts-label-list) { pointer-events: none; }
+
+.barraDetalle { cursor: pointer; }
+.barraDetalle:hover path, .barraDetalle:focus-visible path {
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+}
+.tocable :global(.recharts-tooltip-wrapper) { pointer-events: none; }

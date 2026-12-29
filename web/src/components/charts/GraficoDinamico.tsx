@@ -13,12 +13,11 @@ import {
   YAxis,
 } from "recharts";
 import { colorEstado } from "@/lib/estados";
-import { abrirDetalle } from "@/lib/detalle";
+import { BarraDetalle } from "./BarraDetalle";
 import { numero, porcentaje } from "@/lib/formato";
 import type { Columna, Fila, Filtro } from "../Tabla";
 import { useVista } from "../useVista";
 import { CajaTooltip, Pista } from "./Tooltip";
-import { datoTocado } from "./tocar";
 import estilos from "./chart.module.css";
 import tabla from "../tabla.module.css";
 
@@ -115,15 +114,14 @@ export function GraficoDinamico({
   const grupoDe = (fila: Fila) =>
     String(fila[dimensionActiva?.clave ?? ""] ?? "").trim() || "Sin dato";
 
-  function abrir(nombre: string) {
-    if (!dimensionActiva) return;
-    abrirDetalle({
+  function detalleDeGrupo(nombre: string) {
+    return {
       titulo,
-      contexto: `${dimensionActiva.etiqueta}: ${nombre}`,
+      contexto: `${dimensionActiva?.etiqueta ?? "Grupo"}: ${nombre}`,
       columnas,
       filas: filtradas.filter((fila) => grupoDe(fila) === nombre && (medidaActiva?.incluyeDetalle?.(fila) ?? true)),
       totalUniverso: filtradas.length,
-    });
+    };
   }
 
   const esEstado = dimensionActiva?.clave === "estado";
@@ -219,9 +217,10 @@ export function GraficoDinamico({
             <Bar
               dataKey="valor"
               radius={[0, 9, 9, 0]}
-              onClick={(entrada: unknown) => {
-                const punto = datoTocado<{ nombre: string }>(entrada);
-                if (punto?.nombre) abrir(punto.nombre);
+              shape={(barra) => {
+                const punto = barra.payload as (typeof datos)[number];
+                return <BarraDetalle {...barra} etiqueta={`Ver filas de ${punto.nombre}`}
+                  detalle={() => detalleDeGrupo(punto.nombre)} />;
               }}
             >
               {datos.map((punto) => (

@@ -43,15 +43,34 @@ const RECIENTES = 8;
  */
 const TOPE_FILAS = 5000;
 
-export function abrirDetalle(payload: PayloadDetalle): void {
+function prepararTraspaso(payload: PayloadDetalle) {
   const clave = `${PREFIJO}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
   const url = `/detalle?d=${encodeURIComponent(clave)}`;
   const datos = JSON.stringify({ ...payload, filas: payload.filas.slice(0, TOPE_FILAS) });
+  return { clave, url, datos };
+}
+
+function guardarTraspaso({ clave, datos }: ReturnType<typeof prepararTraspaso>): boolean {
   try {
     podar();
     localStorage.setItem(clave, datos);
+    return true;
   } catch {
+    return false;
+  }
+}
+
+/** Guarda el recorte antes de que el navegador siga un enlace a la pestaña. */
+export function guardarDetalle(payload: PayloadDetalle): string | null {
+  const traspaso = prepararTraspaso(payload);
+  return guardarTraspaso(traspaso) ? traspaso.url : null;
+}
+
+export function abrirDetalle(payload: PayloadDetalle): void {
+  const traspaso = prepararTraspaso(payload);
+  const { clave, url, datos } = traspaso;
+  if (!guardarTraspaso(traspaso)) {
     // Con la cuota compartida llena, escribir directamente en la pestaña nueva.
     const pestana = window.open("about:blank", "_blank");
     if (!pestana) return;

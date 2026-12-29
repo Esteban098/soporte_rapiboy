@@ -11,6 +11,7 @@ import { Tabla, type Columna, type Fila, type Filtro } from "./Tabla";
 import { useVista } from "./useVista";
 import { CajaTooltip, Leyenda, Pista } from "./charts/Tooltip";
 import { datoTocado } from "./charts/tocar";
+import { BarraDetalle } from "./charts/BarraDetalle";
 import { ArcoDistribucion } from "./charts/ArcoDistribucion";
 import estilos from "./ui.module.css";
 import controles from "./tabla.module.css";
@@ -44,10 +45,10 @@ export function MetricasDevoluciones({ id, filas, columnas, filtros }: { id: str
   })).filter((grupo) => grupo.valor != null)
     .sort((a, b) => b.valor! - a.valor!).slice(0, 10);
 
-  function abrirGrupo(nombre: string, tipoMedida: string, agrupaOtros = false) {
+  function detalleGrupo(nombre: string, tipoMedida: string, agrupaOtros = false) {
     const nombres = agrupaOtros ? grupos.slice(6).map((g) => g.nombre) : [nombre];
-    abrirDetalle({ titulo: "Devoluciones", contexto: `${dimensiones.find((d) => d.clave === dimension)?.etiqueta}: ${nombre} · ${tipoMedida === "tiempo" ? "Con tiempo medido" : tipoMedida === "pendientes" ? "Pendientes" : "Registros"}`,
-      columnas, filas: detalleGrupoDevoluciones(filtradas, dimension, nombres, tipoMedida), totalUniverso: filtradas.length });
+    return { titulo: "Devoluciones", contexto: `${dimensiones.find((d) => d.clave === dimension)?.etiqueta}: ${nombre} · ${tipoMedida === "tiempo" ? "Con tiempo medido" : tipoMedida === "pendientes" ? "Pendientes" : "Registros"}`,
+      columnas, filas: detalleGrupoDevoluciones(filtradas, dimension, nombres, tipoMedida), totalUniverso: filtradas.length };
   }
 
   function abrirDia(nombre: string) {
@@ -86,7 +87,7 @@ export function MetricasDevoluciones({ id, filas, columnas, filtros }: { id: str
         <div>
           {torta.length ? <>
             <Pista que="un segmento" />
-            <ArcoDistribucion total={resumen.registros} unidad="registros" etiquetaCantidad="Registros" datos={torta.map((grupo) => ({ ...grupo, color: colorGrupo(grupo.nombre) }))} onSeleccionar={(nombre) => abrirGrupo(nombre, "cantidad", nombre === "Otros" && grupos.length > 7)} />
+            <ArcoDistribucion total={resumen.registros} unidad="registros" etiquetaCantidad="Registros" datos={torta.map((grupo) => ({ ...grupo, color: colorGrupo(grupo.nombre) }))} onSeleccionar={(nombre) => abrirDetalle(detalleGrupo(nombre, "cantidad", nombre === "Otros" && grupos.length > 7))} />
             <Leyenda series={torta.map((grupo) => ({ nombre: grupo.nombre, color: colorGrupo(grupo.nombre) }))} />
           </> : <p className={grafico.vacio}>No hay datos con estos filtros.</p>}
         </div>
@@ -98,7 +99,12 @@ export function MetricasDevoluciones({ id, filas, columnas, filtros }: { id: str
               <XAxis type="number" axisLine={false} tickLine={false} tick={{ fill: "var(--muted)", fontSize: 11 }}
                 tickFormatter={(valor) => medida === "tiempo" ? `${valor} h` : String(valor)} />
               <YAxis type="category" dataKey="nombre" width={135} axisLine={false} tickLine={false} tick={{ fill: "var(--ink-2)", fontSize: 11 }} />
-              <Bar dataKey="valor" radius={[0, 9, 9, 0]} maxBarSize={23} onClick={(entrada: unknown) => { const dato = datoTocado<{ nombre: string }>(entrada); if (dato?.nombre) abrirGrupo(dato.nombre, medida); }}>
+              <Bar dataKey="valor" radius={[0, 9, 9, 0]} maxBarSize={23}
+                shape={(barra) => {
+                  const grupo = barra.payload as (typeof barras)[number];
+                  return <BarraDetalle {...barra} etiqueta={`Ver filas de ${grupo.nombre}`}
+                    detalle={() => detalleGrupo(grupo.nombre, medida)} />;
+                }}>
                 {barras.map((grupo) => <Cell key={grupo.nombre} fill={colorGrupo(grupo.nombre)} />)}
               </Bar>
               <Tooltip cursor={{ fill: "var(--accent-soft)" }} content={({ active, payload }) => {

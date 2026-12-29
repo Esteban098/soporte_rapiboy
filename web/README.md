@@ -1406,7 +1406,8 @@ vive en el store de preferencias, que avisa a sus suscriptores cuando algo
 cambia (`src/components/useVista.ts`).
 
 Al tocar una barra, un punto o un segmento, se abre otra pestaña con las
-filas de la serie seleccionada. Live Tracker también abre el detalle de las
+filas de la serie seleccionada. Las barras horizontales usan enlaces que
+se pueden abrir por clic, toque o Enter. Live Tracker también abre el detalle de las
 zonas del mapa de calor. Chat de Sellers mantiene el rango de fechas y el
 filtro de usuario. El detalle de Bodega consulta la jornada vigente y puede
 reflejar actualizaciones posteriores al gráfico.

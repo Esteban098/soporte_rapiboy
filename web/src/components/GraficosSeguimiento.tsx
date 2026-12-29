@@ -6,7 +6,8 @@ import { numero } from "@/lib/formato";
 import { CajaTooltip, Leyenda, Pista } from "./charts/Tooltip";
 import { abrirDetalle } from "@/lib/detalle";
 import type { Columna } from "./Tabla";
-import { datoTocado } from "./charts/tocar";
+import { BarraDetalle } from "./charts/BarraDetalle";
+import type { PayloadDetalle } from "@/lib/detalle";
 import { ArcoDistribucion } from "./charts/ArcoDistribucion";
 import estilos from "./seguimiento-graficos.module.css";
 
@@ -40,10 +41,14 @@ function agruparCierres(reportes: Seguimiento[], campo: "seller" | "driver" | "a
     .slice(0, 6);
 }
 
+function detalleSeguimiento(contexto: string, filas: Seguimiento[], total: number): PayloadDetalle {
+  return { titulo: "Seguimiento", contexto, columnas: columnasDetalle, totalUniverso: total,
+      filas: filas.map((r) => ({ id: r.id, viaje: r.casoId, idFlex: r.idFlex ?? null, referenciaExterna: r.referenciaExterna ?? null, estado: etapaDe(r), driver: r.driver, seller: r.seller, comentario: r.comentario, atendidoPor: nombreDePersona(r.atendidoPor) })) };
+}
+
 export function abrirDetalleSeguimiento(contexto: string, filas: Seguimiento[], total: number) {
-    abrirDetalle({ titulo: "Seguimiento", contexto, columnas: columnasDetalle, totalUniverso: total,
-      filas: filas.map((r) => ({ id: r.id, viaje: r.casoId, idFlex: r.idFlex ?? null, referenciaExterna: r.referenciaExterna ?? null, estado: etapaDe(r), driver: r.driver, seller: r.seller, comentario: r.comentario, atendidoPor: nombreDePersona(r.atendidoPor) })) });
-  }
+  abrirDetalle(detalleSeguimiento(contexto, filas, total));
+}
 /** Resumen visual de la cola visible: los cierres se miden por su responsable real. */
 export function GraficosSeguimiento({ reportes }: { reportes: Seguimiento[] }) {
   const etapas = ["abierto", "tomado", "cerrado"] as const;
@@ -58,7 +63,7 @@ export function GraficosSeguimiento({ reportes }: { reportes: Seguimiento[] }) {
   const porDriver = agruparCierres(reportes, "driver");
 
   const abrir = (contexto: string, filas: Seguimiento[]) => abrirDetalleSeguimiento(contexto, filas, reportes.length);
-  const abrirCierres = (campo: "seller" | "driver" | "atendidoPor", nombre: string) => abrir(`Cerrados · ${nombre}`, reportes.filter((r) => r.estado === "cerrado" && nombreGrupo(r, campo) === nombre));
+  const detalleCierres = (campo: "seller" | "driver" | "atendidoPor", nombre: string) => detalleSeguimiento(`Cerrados · ${nombre}`, reportes.filter((r) => r.estado === "cerrado" && nombreGrupo(r, campo) === nombre), reportes.length);
 
   return (
     <section className={estilos.panel} aria-label="Estadísticas de seguimiento">
@@ -82,15 +87,15 @@ export function GraficosSeguimiento({ reportes }: { reportes: Seguimiento[] }) {
           </>
           ) : <p className={estilos.vacio}>No hay casos con este filtro.</p>}
         </article>
-        <GraficoBarras titulo="Cerrados por tienda" datos={porTienda} color="var(--chart-secondary)" abrir={(nombre) => abrirCierres("seller", nombre)} />
-        <GraficoBarras titulo="Cerrados por usuario" datos={porUsuario} color="var(--chart-primary)" abrir={(nombre) => abrirCierres("atendidoPor", nombre)} />
-        <GraficoBarras titulo="Cerrados por driver" datos={porDriver} color="var(--chart-tertiary)" abrir={(nombre) => abrirCierres("driver", nombre)} />
+        <GraficoBarras titulo="Cerrados por tienda" datos={porTienda} color="var(--chart-secondary)" detalle={(nombre) => detalleCierres("seller", nombre)} />
+        <GraficoBarras titulo="Cerrados por usuario" datos={porUsuario} color="var(--chart-primary)" detalle={(nombre) => detalleCierres("atendidoPor", nombre)} />
+        <GraficoBarras titulo="Cerrados por driver" datos={porDriver} color="var(--chart-tertiary)" detalle={(nombre) => detalleCierres("driver", nombre)} />
       </div>
     </section>
   );
 }
 
-function GraficoBarras({ titulo, datos, color, abrir }: { titulo: string; datos: Grupo[]; color: string; abrir: (nombre: string) => void }) {
+function GraficoBarras({ titulo, datos, color, detalle }: { titulo: string; datos: Grupo[]; color: string; detalle: (nombre: string) => PayloadDetalle }) {
   return (
     <article className={estilos.grafico}>
       <h3>{titulo}</h3>
@@ -106,7 +111,12 @@ function GraficoBarras({ titulo, datos, color, abrir }: { titulo: string; datos:
               const dato = payload[0].payload as Grupo;
               return <CajaTooltip titulo={dato.nombre} lineas={[{ etiqueta: "Cerrados", valor: numero(dato.casos) }]} />;
             }} />
-            <Bar dataKey="casos" fill={color} radius={[0, 9, 9, 0]} cursor="pointer" onClick={(entrada: unknown) => { const dato = datoTocado<Grupo>(entrada); if (dato?.nombre) abrir(dato.nombre); }} />
+            <Bar dataKey="casos" fill={color} radius={[0, 9, 9, 0]}
+              shape={(barra) => {
+                const grupo = barra.payload as Grupo;
+                return <BarraDetalle {...barra} etiqueta={`Ver filas de ${grupo.nombre}`}
+                  detalle={() => detalle(grupo.nombre)} />;
+              }} />
           </BarChart>
         </ResponsiveContainer>
       ) : <p className={estilos.vacio}>Todavía no hay cierres para agrupar.</p>}

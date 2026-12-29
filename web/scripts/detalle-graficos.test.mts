@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { abrirDetalle, leerDetalle } from "../src/lib/detalle";
+import { abrirDetalle, guardarDetalle, leerDetalle } from "../src/lib/detalle";
 
 test("el recorte llega a otra pestaña aun con la cuota compartida llena", t => {
   for (const lleno of [false, true]) {
@@ -16,6 +16,14 @@ test("el recorte llega a otra pestaña aun con la cuota compartida llena", t => 
     };
     for(const [k,value] of Object.entries(objetos)) Object.defineProperty(globalThis,k,{configurable:true,value});
     t.after(()=>{for(const k of Object.keys(objetos)) Reflect.deleteProperty(globalThis,k);});
+    const enlace = guardarDetalle(datos);
+    assert.equal(urls.length, 0, "guardar el recorte no abre la pestaña por código");
+    if (lleno) assert.equal(enlace, null);
+    else {
+      assert.ok(enlace);
+      const urlEnlace = new URL(enlace, "https://example.org");
+      assert.deepEqual(leerDetalle(urlEnlace.searchParams.get("d")!), datos);
+    }
     abrirDetalle(datos);
     assert.equal(urls.length,1);
     const url = new URL(urls[0],"https://example.org");
